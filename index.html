@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Карта Элтериона</title>
+  <meta name="claude:search" content="Интерактивная карта фэнтезийного континента для настольной ролевой игры. Наведи курсор на название региона или города, чтобы увидеть краткую сводку, нажми, чтобы открыть панель с описанием и зацепками для приключений. Есть поиск по местам, слои и встроенный редактор разметки.">
+  <link rel="stylesheet" href="lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Заголовок и поиск -->
+  <div id="topbar" class="ui-box">
+    <div class="title">Элтерион</div>
+    <div class="search-wrap">
+      <input id="search" type="search" placeholder="Найти место…" autocomplete="off" spellcheck="false">
+      <ul id="search-results" hidden></ul>
+    </div>
+  </div>
+
+  <!-- Настройки слоёв -->
+  <div id="controls" class="ui-box">
+    <button id="controls-toggle" class="icon-btn" title="Слои и настройки">☰</button>
+    <div id="controls-body">
+      <label><input type="checkbox" id="opt-regions" checked> Регионы</label>
+      <label><input type="checkbox" id="opt-towns" checked> Города</label>
+      <label><input type="checkbox" id="opt-landmarks" checked> Ориентиры</label>
+      <label><input type="checkbox" id="opt-master"> Режим мастера</label>
+      <button id="editor-toggle" class="btn">✎ Редактор</button>
+    </div>
+  </div>
+
+  <!-- Боковая панель с подробностями -->
+  <aside id="panel" class="ui-box" hidden>
+    <button id="panel-close" class="icon-btn" title="Закрыть">✕</button>
+    <div id="panel-content"></div>
+  </aside>
+
+  <!-- Панель редактора -->
+  <aside id="editor" class="ui-box" hidden></aside>
+
+  <div id="coords" hidden></div>
+
+  <script src="lib/leaflet/leaflet.js"></script>
+  <script src="data/places.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/editor.js"></script>
+</body>
+</html>
