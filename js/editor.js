@@ -3,7 +3,7 @@
   'use strict';
 
   var App = window.ElterionApp;
-  if (!App) return;
+  if (!App || !App.local) return; // на сайте редактора нет
   var map = App.map, DATA = App.data, esc = App.esc;
   var Notes = window.ElterionNotes; // заметки игроков, есть только у мастера
   var WORK_KEY = 'elterion-map-working-copy';
@@ -18,8 +18,8 @@
   var draftLayers = L.layerGroup().addTo(map);
   var restoreOffer = null;
 
-  var REGION_KEYS = ['id', 'name', 'type', 'color', 'label', 'summary', 'description', 'details', 'hooks', 'secret', 'draft', 'hidden', 'points'];
-  var PLACE_KEYS = ['id', 'name', 'type', 'kind', 'x', 'y', 'radius', 'label', 'region', 'summary', 'description', 'details', 'hooks', 'secret', 'draft', 'hidden'];
+  var REGION_KEYS = ['id', 'name', 'type', 'color', 'label', 'summary', 'description', 'details', 'hooks', 'draft', 'hidden', 'points'];
+  var PLACE_KEYS = ['id', 'name', 'type', 'kind', 'x', 'y', 'radius', 'label', 'region', 'summary', 'description', 'details', 'hooks', 'draft', 'hidden'];
 
   // ---------- Черновик правок в браузере ----------
   function snapshot() { return JSON.parse(JSON.stringify({ regions: DATA.regions, places: DATA.places })); }
@@ -36,12 +36,16 @@
       var raw = localStorage.getItem(WORK_KEY);
       if (!raw) return;
       var wc = JSON.parse(raw);
+      // Пустые секреты из старых правок убираем, непустые перенесём в заметки при возврате.
+      wc.data.regions.concat(wc.data.places).forEach(function (o) { if (!o.secret) delete o.secret; });
       // Правки, сделанные до появления надписей: берём надписи из файла.
       [['regions', REGION_KEYS], ['places', PLACE_KEYS]].forEach(function (t) {
         wc.data[t[0]] = wc.data[t[0]].map(function (o) {
           var src = ORIGINAL[t[0]].filter(function (s) { return s.id === o.id; })[0];
           if (o.label !== undefined || !src || !src.label) return o;
-          return canon(Object.assign({}, o, { label: src.label }), t[1]);
+          var fixed = canon(Object.assign({}, o, { label: src.label }), t[1]);
+          if (o.secret) fixed.secret = o.secret;
+          return fixed;
         });
       });
       if (JSON.stringify(wc.data) === JSON.stringify(ORIGINAL)) { localStorage.removeItem(WORK_KEY); return; }
@@ -85,7 +89,7 @@
       '//  Координаты указаны в пикселях исходной картинки ' + DATA.image.width + ' x ' + DATA.image.height + ':',
       '//  x слева направо, y сверху вниз.',
       '//  draft: true значит, что описание черновое и его стоит переписать.',
-      '//  secret виден только в режиме мастера.',
+      '//  Этот файл видят все. Секреты мастера и заметки игроков лежат в private/notes.js.',
       '//  label: где на карте писать название (line: линия, вдоль которой идёт',
       '//  текст, size: высота, caps: заглавными, wrap: каждое слово с новой строки).',
       '// ============================================================'
@@ -142,8 +146,8 @@
   function startNew(kind) {
     cancelDraft();
     draft = kind === 'region'
-      ? { kind: 'region', isNew: true, closed: false, points: [], obj: { name: '', type: 'Регион', color: '#f2cf6b', summary: '', description: '', details: [], hooks: [], secret: '', draft: true } }
-      : { kind: 'place', isNew: true, placed: false, x: 0, y: 0, obj: { name: '', type: 'Город', kind: 'town', radius: 45, summary: '', description: '', details: [], hooks: [], secret: '', draft: true } };
+      ? { kind: 'region', isNew: true, closed: false, points: [], obj: { name: '', type: 'Регион', color: '#f2cf6b', summary: '', description: '', details: [], hooks: [], draft: true } }
+      : { kind: 'place', isNew: true, placed: false, x: 0, y: 0, obj: { name: '', type: 'Город', kind: 'town', radius: 45, summary: '', description: '', details: [], hooks: [], draft: true } };
     App.setInteractive(false);
     map.getContainer().classList.add('drawing');
     redrawDraft();
@@ -290,9 +294,9 @@
     o.description = val('ed-desc').trim();
     o.details = lines('ed-details');
     o.hooks = lines('ed-hooks');
-    o.secret = val('ed-secret').trim();
-    if (Notes.players().length) {
+    if (Notes.ready()) {
       draft.notes = {};
+      draft.notes[Notes.SECRET] = val('ed-secret').trim();
       Notes.players().forEach(function (p) { draft.notes[p.id] = val('ed-note-' + p.id).trim(); });
     }
     o.draft = document.getElementById('ed-draft').checked;
@@ -413,8 +417,8 @@
     h += '<hr><p class="hint">' + (sameAsOriginal() ? 'Правок нет.' : 'Есть правки, которых ещё нет в файле. Скачай places.js и замени им файл в папке data.') + '</p>';
     h += '<div class="row"><button class="btn" data-act="download">Скачать places.js</button>' +
       (sameAsOriginal() ? '' : '<button class="btn secondary" data-act="reset">Сбросить правки</button>') + '</div>';
-    if (Notes.players().length) {
-      h += '<p class="hint">' + (Notes.dirty() ? 'Есть заметки для игроков, которых ещё нет в файле. Скачай notes.js и замени им файл в папке private.' : 'Все заметки для игроков есть в файле.') + '</p>';
+    if (Notes.ready()) {
+      h += '<p class="hint">' + (Notes.dirty() ? 'Есть заметки или секреты, которых ещё нет в файле. Скачай notes.js и замени им файл в папке private.' : 'Все заметки и секреты есть в файле.') + '</p>';
       h += '<div class="row"><button class="btn" data-act="download-notes">Скачать notes.js</button>' +
         (Notes.dirty() ? '<button class="btn secondary" data-act="reset-notes">Сбросить заметки</button>' : '') + '</div>';
     }
@@ -444,13 +448,13 @@
     h += '<label>Описание</label><textarea id="ed-desc" rows="4">' + esc(o.description) + '</textarea>';
     h += '<label>Примечательное (по строке на пункт)</label><textarea id="ed-details">' + esc((o.details || []).join('\n')) + '</textarea>';
     h += '<label>Зацепки для приключений (по строке)</label><textarea id="ed-hooks">' + esc((o.hooks || []).join('\n')) + '</textarea>';
-    h += '<label>Секрет мастера</label><textarea id="ed-secret">' + esc(o.secret || '') + '</textarea>';
+    function noteOf(pid) { return draft.notes ? draft.notes[pid] : draft.isNew ? '' : Notes.get(pid, o.id); }
+    if (Notes.ready()) h += '<label>Секрет мастера (только на этом компьютере)</label><textarea id="ed-secret">' + esc(noteOf(Notes.SECRET)) + '</textarea>';
     Notes.players().forEach(function (p) {
-      var text = draft.notes ? draft.notes[p.id] : draft.isNew ? '' : Notes.get(p.id, o.id);
-      h += '<label>Заметки для ' + esc(p.name) + '</label><textarea id="ed-note-' + esc(p.id) + '">' + esc(text) + '</textarea>';
+      h += '<label>Заметки для ' + esc(p.name) + '</label><textarea id="ed-note-' + esc(p.id) + '">' + esc(noteOf(p.id)) + '</textarea>';
     });
     h += '<label class="check"><input type="checkbox" id="ed-draft"' + (o.draft ? ' checked' : '') + '> Черновое описание</label>';
-    h += '<label class="check"><input type="checkbox" id="ed-hidden"' + (o.hidden ? ' checked' : '') + '> Скрыть от игроков (видно только в режиме мастера)</label>';
+    h += '<label class="check"><input type="checkbox" id="ed-hidden"' + (o.hidden ? ' checked' : '') + '> Убрать с карты у игроков (но текст останется в файлах сайта)</label>';
     h += '<div class="row"><button class="btn" data-act="save">Сохранить на карте</button>' +
       (draft.isNew ? '' : '<button class="btn danger" data-act="delete">Удалить</button>') +
       '<button class="btn secondary" data-act="cancel">Отмена</button></div>';
@@ -491,7 +495,7 @@
     else if (act === 'download') download('places.js', serializeAll(), 'data/places.js');
     else if (act === 'download-notes') download('notes.js', Notes.serialize(), 'private/notes.js');
     else if (act === 'reset-notes') {
-      if (!confirm('Вернуть заметки для игроков из файла? Несохранённые пропадут.')) return;
+      if (!confirm('Вернуть заметки и секреты из файла? Несохранённые пропадут.')) return;
       cancelDraft(); Notes.reset(); updateBadge(); renderPanel();
     }
     else if (act === 'reset') {
@@ -502,6 +506,9 @@
       ORIGINAL.places.forEach(function (p) { DATA.places.push(JSON.parse(JSON.stringify(p))); });
       App.render(); saveWorkingCopy(); renderPanel();
     } else if (act === 'restore') {
+      var old = restoreOffer.data.regions.concat(restoreOffer.data.places).filter(function (o) { return o.secret; });
+      if (old.length && !Notes.ready()) { App.toast('Не найден файл private/notes.js, секреты некуда перенести'); return; }
+      old.forEach(function (o) { var t = {}; t[Notes.SECRET] = o.secret; Notes.set(o.id, t); delete o.secret; });
       cancelDraft();
       DATA.regions.length = 0; DATA.places.length = 0;
       restoreOffer.data.regions.forEach(function (r) { DATA.regions.push(r); });

@@ -18,6 +18,11 @@ function load(p) {
 }
 const priv = JSON.parse(JSON.stringify(load('private/notes.js').MAP_PRIVATE));
 const map = load('data/places.js').MAP_DATA;
+const open = map.regions.concat(map.places).filter(o => o.secret);
+if (open.length) {
+  console.error('Стоп: в data/places.js есть поле secret (' + open.map(o => o.name).join(', ') + '). Этот файл видят все, перенеси секреты в private/notes.js.');
+  process.exit(1);
+}
 const names = new Map(map.regions.concat(map.places).map(o => [o.id, o.name]));
 
 // Новым игрокам выдаём случайный код. Существующие коды не меняются.
@@ -37,6 +42,7 @@ const boxes = priv.players.map(p => {
     if (!names.has(id)) console.warn('! Заметка для ' + p.name + ': места с кодом «' + id + '» на карте нет');
     notes[id] = text;
   }
+  // Секреты мастера (priv.secrets) сюда намеренно не входят.
   // Дополняем пробелами до ровного размера, чтобы снаружи не был виден точный объём текста.
   let body = Buffer.from(JSON.stringify({ name: p.name, notes }), 'utf8');
   body = Buffer.concat([body, Buffer.alloc(BLOCK - body.length % BLOCK, ' ')]);

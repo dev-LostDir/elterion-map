@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Карта Эльтериона</title>
-  <meta name="claude:search" content="Интерактивная карта фэнтезийного континента для настольной ролевой игры. Наведи курсор на название региона или города, чтобы увидеть краткую сводку, нажми, чтобы открыть панель с описанием и зацепками для приключений. Игрок может ввести личный код и увидеть заметки своего персонажа. Есть поиск по местам, слои и встроенный редактор разметки.">
+  <meta name="claude:search" content="Интерактивная карта фэнтезийного континента для настольной ролевой игры. Наведи курсор на название региона или города, чтобы увидеть краткую сводку, нажми, чтобы открыть панель с описанием и зацепками для приключений. Игрок может ввести личный код и увидеть заметки своего персонажа. Есть поиск по местам, слои.">
   <link rel="stylesheet" href="lib/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -27,9 +27,9 @@
       <label><input type="checkbox" id="opt-regions" checked> Регионы</label>
       <label><input type="checkbox" id="opt-towns" checked> Города</label>
       <label><input type="checkbox" id="opt-landmarks" checked> Ориентиры</label>
-      <label><input type="checkbox" id="opt-master"> Режим мастера</label>
+      <label data-master hidden><input type="checkbox" id="opt-master"> Режим мастера</label>
       <button id="code-btn" class="btn secondary">Ввести код</button>
-      <button id="editor-toggle" class="btn">✎ Редактор</button>
+      <button data-master hidden id="editor-toggle" class="btn">✎ Редактор</button>
     </div>
   </div>
 

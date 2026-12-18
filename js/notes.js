@@ -8,7 +8,7 @@
   if (!App) return;
   var esc = App.esc;
   var CODE_KEY = 'elterion-map-player-code', EDIT_KEY = 'elterion-map-notes-edits';
-  var local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var SECRET = '*secret'; // секреты мастера хранятся рядом с заметками, но на сайт не попадают совсем
 
   var priv = null;   // исходные заметки, только у мастера
   var edits = {};    // правки мастера, которых ещё нет в файле: { игрок: { место: текст } }
@@ -59,7 +59,7 @@
   // ---------- Тексты ----------
   function privNote(pid, oid) {
     if (edits[pid] && edits[pid][oid] !== undefined) return edits[pid][oid];
-    return (priv.notes[pid] || {})[oid] || '';
+    return fileNote(pid, oid);
   }
   function section(name, text) {
     if (!text) return '';
@@ -67,7 +67,11 @@
       String(text).split(/\n+/).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>';
   }
   App.notesHtml = function (o, master) {
-    if (master && priv) return priv.players.map(function (p) { return section(p.name, privNote(p.id, o.id)); }).join('');
+    if (master && priv) {
+      var secret = privNote(SECRET, o.id);
+      return priv.players.map(function (p) { return section(p.name, privNote(p.id, o.id)); }).join('') +
+        (secret ? '<h3>Секрет мастера</h3><div class="p-secret">' + esc(secret).replace(/\n+/g, '<br>') + '</div>' : '');
+    }
     if (!me) return '';
     return section(me.name, me.id ? privNote(me.id, o.id) : me.notes[o.id]);
   };
@@ -124,7 +128,7 @@
   window.addEventListener('hashchange', function () { var c = codeFromLink(); if (c) enter(c); });
 
   // ---------- Для редактора (только у мастера) ----------
-  function fileNote(pid, oid) { return (priv.notes[pid] || {})[oid] || ''; }
+  function fileNote(pid, oid) { return ((pid === SECRET ? priv.secrets : priv.notes[pid]) || {})[oid] || ''; }
   function saveEdits() {
     Object.keys(edits).forEach(function (p) {
       Object.keys(edits[p]).forEach(function (o) { if (edits[p][o] === fileNote(p, o)) delete edits[p][o]; });
@@ -133,7 +137,9 @@
     write(EDIT_KEY, Object.keys(edits).length ? JSON.stringify(edits) : null);
   }
   var Notes = window.ElterionNotes = {
+    SECRET: SECRET,
     onready: null,
+    ready: function () { return !!priv; },
     players: function () { return priv ? priv.players : []; },
     get: privNote,
     set: function (oid, texts) {
@@ -146,8 +152,8 @@
     serialize: function () {
       var out = JSON.parse(JSON.stringify(priv));
       Object.keys(edits).forEach(function (p) {
-        out.notes[p] = out.notes[p] || {};
-        Object.keys(edits[p]).forEach(function (o) { if (edits[p][o]) out.notes[p][o] = edits[p][o]; else delete out.notes[p][o]; });
+        var to = p === SECRET ? (out.secrets = out.secrets || {}) : (out.notes[p] = out.notes[p] || {});
+        Object.keys(edits[p]).forEach(function (o) { if (edits[p][o]) to[o] = edits[p][o]; else delete to[o]; });
       });
       return 'window.MAP_PRIVATE = ' + JSON.stringify(out, null, 2) + ';\n';
     }
@@ -155,7 +161,7 @@
 
   // ---------- Запуск ----------
   var linkCode = codeFromLink();
-  if (!local) { enter(linkCode); return; }
+  if (!App.local) { enter(linkCode); return; }
   var s = document.createElement('script');
   s.src = 'private/notes.js';
   s.onerror = function () { enter(linkCode); };

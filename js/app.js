@@ -28,6 +28,10 @@
   // ---------- Настройки ----------
   var settings = { regions: true, towns: true, landmarks: true, master: false, collapsed: false };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
+  // Режим мастера и редактор есть только в копии на компьютере мастера, на сайте их нет.
+  var LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (!LOCAL) settings.master = false;
+  document.querySelectorAll('[data-master]').forEach(function (el) { el.hidden = !LOCAL; });
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {} }
 
   // ---------- Карта ----------
@@ -360,7 +364,6 @@
     if (o.details && o.details.length) html += '<h3>Примечательное</h3>' + list(o.details);
     if (o.hooks && o.hooks.length) html += '<h3>Зацепки для приключений</h3>' + list(o.hooks);
     if (App.notesHtml) html += App.notesHtml(o, settings.master);
-    if (settings.master && o.secret) html += '<h3>Секрет мастера</h3><div class="p-secret">' + esc(o.secret) + '</div>';
     if (isRegion(o)) {
       var ps = placesIn(o);
       if (ps.length) {
@@ -491,7 +494,7 @@
 
   // ---------- Доступ для редактора ----------
   var App = window.ElterionApp = {
-    map: map, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
+    local: LOCAL, map: map, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
     render: render, select: select, openPanel: openPanel, closePanel: closePanel,
     findById: findById, isRegion: isRegion, toast: toast,
     labelBand: labelBand, hasLabel: hasLabel,
