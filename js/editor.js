@@ -5,6 +5,7 @@
   var App = window.ElterionApp;
   if (!App) return;
   var map = App.map, DATA = App.data, esc = App.esc;
+  var Notes = window.ElterionNotes; // заметки игроков, есть только у мастера
   var WORK_KEY = 'elterion-map-working-copy';
 
   var panel = document.getElementById('editor');
@@ -48,7 +49,7 @@
     } catch (e) {}
   })();
   function updateBadge() {
-    var dirty = !sameAsOriginal();
+    var dirty = !sameAsOriginal() || Notes.dirty();
     toggleBtn.textContent = (active ? '✕ Закрыть редактор' : '✎ Редактор') + (dirty || restoreOffer ? ' •' : '');
   }
 
@@ -290,6 +291,10 @@
     o.details = lines('ed-details');
     o.hooks = lines('ed-hooks');
     o.secret = val('ed-secret').trim();
+    if (Notes.players().length) {
+      draft.notes = {};
+      Notes.players().forEach(function (p) { draft.notes[p.id] = val('ed-note-' + p.id).trim(); });
+    }
     o.draft = document.getElementById('ed-draft').checked;
     o.hidden = document.getElementById('ed-hidden').checked;
     if (draft.kind === 'region') {
@@ -329,11 +334,12 @@
       saved = canon(o, keys);
       list[list.indexOf(draft.ref)] = saved;
     }
+    if (draft.notes) Notes.set(o.id, draft.notes);
     cancelDraft();
     App.render();
     saveWorkingCopy();
     renderPanel();
-    App.toast('Сохранено на карте. Не забудь скачать places.js');
+    App.toast('Сохранено на карте. Не забудь скачать файлы');
   }
 
   function deleteCurrent() {
@@ -347,15 +353,15 @@
     renderPanel();
   }
 
-  function download() {
-    var blob = new Blob([serializeAll()], { type: 'text/javascript;charset=utf-8' });
+  function download(name, text, where) {
+    var blob = new Blob([text], { type: 'text/javascript;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'places.js';
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    App.toast('Файл скачан. Замени им data/places.js');
+    App.toast('Файл скачан. Замени им ' + where);
   }
 
   function copyText(text) {
@@ -370,7 +376,11 @@
   }
 
   // ---------- Панель ----------
+  var formOf = null; // черновик, чья форма сейчас на экране
   function renderPanel() {
+    // Форма перерисовывается при каждом сдвиге точки: сначала забираем то, что уже введено.
+    if (draft && formOf === draft && document.getElementById('ed-name')) readForm();
+    formOf = null;
     if (!active) { panel.innerHTML = ''; return; }
     var h = '<h2>Редактор карты</h2>';
     if (restoreOffer) {
@@ -398,10 +408,16 @@
       h += '<div class="row"><button class="btn secondary" data-act="cancel">Отмена</button></div>';
     } else {
       h += formHtml();
+      formOf = draft;
     }
     h += '<hr><p class="hint">' + (sameAsOriginal() ? 'Правок нет.' : 'Есть правки, которых ещё нет в файле. Скачай places.js и замени им файл в папке data.') + '</p>';
     h += '<div class="row"><button class="btn" data-act="download">Скачать places.js</button>' +
       (sameAsOriginal() ? '' : '<button class="btn secondary" data-act="reset">Сбросить правки</button>') + '</div>';
+    if (Notes.players().length) {
+      h += '<p class="hint">' + (Notes.dirty() ? 'Есть заметки для игроков, которых ещё нет в файле. Скачай notes.js и замени им файл в папке private.' : 'Все заметки для игроков есть в файле.') + '</p>';
+      h += '<div class="row"><button class="btn" data-act="download-notes">Скачать notes.js</button>' +
+        (Notes.dirty() ? '<button class="btn secondary" data-act="reset-notes">Сбросить заметки</button>' : '') + '</div>';
+    }
     panel.innerHTML = h;
     if (draft && (draft.closed || draft.placed)) updateJsonBox();
   }
@@ -429,6 +445,10 @@
     h += '<label>Примечательное (по строке на пункт)</label><textarea id="ed-details">' + esc((o.details || []).join('\n')) + '</textarea>';
     h += '<label>Зацепки для приключений (по строке)</label><textarea id="ed-hooks">' + esc((o.hooks || []).join('\n')) + '</textarea>';
     h += '<label>Секрет мастера</label><textarea id="ed-secret">' + esc(o.secret || '') + '</textarea>';
+    Notes.players().forEach(function (p) {
+      var text = draft.notes ? draft.notes[p.id] : draft.isNew ? '' : Notes.get(p.id, o.id);
+      h += '<label>Заметки для ' + esc(p.name) + '</label><textarea id="ed-note-' + esc(p.id) + '">' + esc(text) + '</textarea>';
+    });
     h += '<label class="check"><input type="checkbox" id="ed-draft"' + (o.draft ? ' checked' : '') + '> Черновое описание</label>';
     h += '<label class="check"><input type="checkbox" id="ed-hidden"' + (o.hidden ? ' checked' : '') + '> Скрыть от игроков (видно только в режиме мастера)</label>';
     h += '<div class="row"><button class="btn" data-act="save">Сохранить на карте</button>' +
@@ -468,7 +488,12 @@
     else if (act === 'save') saveDraft();
     else if (act === 'delete') deleteCurrent();
     else if (act === 'copy') copyText(currentJson());
-    else if (act === 'download') download();
+    else if (act === 'download') download('places.js', serializeAll(), 'data/places.js');
+    else if (act === 'download-notes') download('notes.js', Notes.serialize(), 'private/notes.js');
+    else if (act === 'reset-notes') {
+      if (!confirm('Вернуть заметки для игроков из файла? Несохранённые пропадут.')) return;
+      cancelDraft(); Notes.reset(); updateBadge(); renderPanel();
+    }
     else if (act === 'reset') {
       if (!confirm('Отменить все правки и вернуть данные из файла?')) return;
       cancelDraft();
@@ -507,5 +532,6 @@
     }
   });
 
+  Notes.onready = function () { updateBadge(); renderPanel(); };
   updateBadge();
 })();

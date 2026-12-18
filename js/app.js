@@ -359,6 +359,7 @@
     if (o.description) html += String(o.description).split(/\n+/).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
     if (o.details && o.details.length) html += '<h3>Примечательное</h3>' + list(o.details);
     if (o.hooks && o.hooks.length) html += '<h3>Зацепки для приключений</h3>' + list(o.hooks);
+    if (App.notesHtml) html += App.notesHtml(o, settings.master);
     if (settings.master && o.secret) html += '<h3>Секрет мастера</h3><div class="p-secret">' + esc(o.secret) + '</div>';
     if (isRegion(o)) {
       var ps = placesIn(o);

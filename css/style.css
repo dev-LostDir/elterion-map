@@ -231,6 +231,14 @@ html, body {
   padding: 8px 10px;
   font-size: 14px;
 }
+#panel .p-notes {
+  background: #e9dcbb;
+  border: 1px solid #c9b48a;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+#panel .p-notes p { margin: 0 0 8px; }
+#panel .p-notes p:last-child { margin: 0; }
 #panel .p-places { columns: 2; column-gap: 18px; }
 .badge {
   display: inline-block;
@@ -246,6 +254,32 @@ html, body {
   text-transform: none;
 }
 .badge.hidden-badge { background: #3a2c22; color: #f4e3c0; }
+
+/* ---------- Личный код ---------- */
+#code-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px 22px;
+  background: var(--parchment);
+  color: var(--ink);
+  border: 1px solid #a5884f;
+  border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  font-family: var(--serif);
+}
+#code-dialog::backdrop { background: rgba(15, 12, 9, 0.55); }
+#code-dialog h2 { margin: 0 0 8px; font-size: 24px; }
+#code-dialog p { margin: 0 0 12px; line-height: 1.45; font-size: 15px; }
+#code-dialog input {
+  width: 100%;
+  padding: 9px 10px;
+  font: 17px Consolas, monospace;
+  border: 1px solid #a5884f;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: var(--ink);
+}
+#code-dialog .error { min-height: 1.45em; margin: 6px 0; color: #8c2a1c; }
+#code-dialog .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Редактор ---------- */
 #editor {
