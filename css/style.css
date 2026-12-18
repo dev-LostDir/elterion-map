@@ -146,28 +146,23 @@ html, body {
 #controls input { accent-color: var(--gold); }
 
 /* ---------- Названия на карте ---------- */
-.map-label {
-  pointer-events: none;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.2s ease-out, filter 0.2s ease-out;
-}
+.map-label { pointer-events: none; }
 .map-label text {
   font-family: Philosopher, serif;
   fill: #f6ead0;
   stroke: #1d130a;
   stroke-linejoin: round;
   paint-order: stroke;
-  transition: fill 0.2s ease-out;
+  transition: fill 0.2s ease-out, stroke 0.2s ease-out;
 }
 .map-label.region text { font-family: "Ruslan Display", serif; fill: #f3dca2; }
 .map-label.landmark text { fill: #dccfb4; }
-/* Под курсором: самую малость крупнее и чуть светлее */
-.map-label.hot { transform: scale(1.06); filter: drop-shadow(0 0 10px rgba(255, 222, 150, 0.55)); }
-.map-label.hot text { fill: #fffaf0; }
+/* Под курсором чуть светлее. Увеличение делает growLabel в app.js; transform и filter
+   здесь не анимируем, иначе мигают соседние подписи. */
+.map-label.hot text { fill: #fffaf0; stroke: #3d2a12; }
 .labels.no-regions .region, .labels.no-towns .town, .labels.no-landmarks .landmark { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .map-label, .map-label text { transition: none; }
+  .map-label text { transition: none; }
 }
 
 /* ---------- Подсказка при наведении ---------- */

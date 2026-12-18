@@ -201,7 +201,35 @@
 
   function refreshHot(o) {
     var l = o && labels.get(o);
-    if (l) l.el.classList.toggle('hot', !editMode && (o === hovered || o === selected));
+    if (!l) return;
+    var hot = !editMode && (o === hovered || o === selected);
+    l.el.classList.toggle('hot', hot);
+    growLabel(l, hot ? 1 : 0);
+  }
+
+  // Увеличение идёт через атрибут transform, а не через CSS: при CSS-анимации браузер
+  // выносит подпись в отдельный слой вместе с соседними, и те мигают.
+  var GROW = 0.06, GROW_MS = 200;
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function growLabel(l, target) {
+    if (l.target === target) return;
+    l.target = target;
+    cancelAnimationFrame(l.raf);
+    var from = l.grown || 0, start = null, b = boxOf(l.line);
+    var cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    function apply(v) {
+      l.grown = v;
+      var s = 1 + GROW * v;
+      if (v) l.el.setAttribute('transform', 'translate(' + cx * (1 - s) + ' ' + cy * (1 - s) + ') scale(' + s + ')');
+      else l.el.removeAttribute('transform');
+    }
+    if (calm.matches) { apply(target); return; }
+    l.raf = requestAnimationFrame(function step(now) {
+      if (start === null) start = now;
+      var t = Math.min(1, (now - start) / GROW_MS);
+      apply(t < 1 ? from + (target - from) * (1 - Math.pow(1 - t, 3)) : target);
+      if (t < 1) l.raf = requestAnimationFrame(step);
+    });
   }
 
   // ---------- Подсказка ----------
