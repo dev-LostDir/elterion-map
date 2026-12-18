@@ -83,7 +83,8 @@
   var dlg = document.getElementById('code-dialog');
   function title() { return me.master ? 'Заметки мастера' : 'Заметки для ' + me.name; }
   function refresh() {
-    btn.textContent = me ? title() : 'Ввести код';
+    btn.querySelector('.name').textContent = me ? title() : 'Ввести код';
+    btn.classList.toggle('active', !!me);
     var master = !!(me && me.master);
     if (App.masterKey !== master) { App.masterKey = master; App.render(); } // скрытые места
     if (App.selected) { if (App.isVisible(App.selected)) App.openPanel(App.selected); else App.closePanel(); }

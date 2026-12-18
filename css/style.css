@@ -20,7 +20,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: #24343b;
+  background: #000;
   font-family: var(--serif);
   color: var(--ui-text);
   overflow: hidden;
@@ -29,7 +29,7 @@ html, body {
 #map {
   position: absolute;
   inset: 0;
-  background: #3b5a63;
+  background: #000;
 }
 
 .leaflet-container { font-family: var(--serif); }
@@ -74,76 +74,137 @@ html, body {
 }
 .icon-btn:hover { color: var(--gold-bright); }
 
-/* ---------- Верхняя панель и поиск ---------- */
+/* ---------- Верхняя строка и поиск ---------- */
 #topbar {
+  position: absolute;
+  z-index: 1001;
   top: 12px;
-  left: 56px;
+  left: 70px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px 12px;
+  gap: 16px;
 }
 #topbar .title {
-  font-size: 22px;
-  letter-spacing: 2px;
-  color: var(--gold-bright);
-  text-shadow: 0 1px 2px #000;
+  font: 34px "Ruslan Display", var(--serif);
+  color: #f3dca2;
+  -webkit-text-stroke: 6px #1d130a;
+  paint-order: stroke fill;
+  pointer-events: none;
 }
 .search-wrap { position: relative; }
-#search {
-  width: 230px;
-  font-family: var(--serif);
-  font-size: 15px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid #6d5c47;
-  background: #f7efdc;
-  color: var(--ink);
+.search-wrap > svg {
+  position: absolute;
+  left: 13px;
+  top: 10px;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+  pointer-events: none;
 }
+#search {
+  width: 250px;
+  height: 40px;
+  font: 16px Philosopher, var(--serif);
+  padding: 0 14px 0 40px;
+  border-radius: 20px;
+  border: 2px solid #8b7650;
+  background: rgba(22, 17, 12, 0.9);
+  color: var(--ui-text);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+#search::placeholder { color: var(--ui-muted); }
+#search:focus { outline: none; border-color: var(--gold-bright); }
 #search-results {
   position: absolute;
   top: 100%;
   left: 0;
   right: 0;
-  margin: 4px 0 0;
-  padding: 4px 0;
+  margin: 6px 0 0;
+  padding: 6px 0;
   list-style: none;
   max-height: 320px;
   overflow-y: auto;
-  background: var(--parchment);
-  color: var(--ink);
-  border-radius: 6px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  background: rgba(22, 17, 12, 0.96);
+  color: var(--ui-text);
+  border: 1px solid #8b7650;
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
 }
 #search-results li {
-  padding: 6px 10px;
+  padding: 7px 14px;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
-#search-results li small { color: var(--ink-soft); }
-#search-results li.active, #search-results li:hover { background: var(--parchment-dark); }
+#search-results li small { color: var(--ui-muted); }
+#search-results li.active, #search-results li:hover { background: rgba(217, 178, 92, 0.22); }
 
-/* ---------- Слои ---------- */
+/* ---------- Медальоны ---------- */
 #controls {
+  position: absolute;
+  z-index: 1002;
   top: 12px;
   right: 12px;
-  padding: 6px 10px 10px;
-  min-width: 46px;
 }
-#controls-toggle { float: right; }
-#controls-body {
-  clear: both;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 15px;
-  padding-top: 2px;
-}
+#controls-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 #controls.collapsed #controls-body { display: none; }
-#controls label { cursor: pointer; user-select: none; }
-#controls input { accent-color: var(--gold); }
+.medal, .leaflet-bar a, .leaflet-bar a:hover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid #8b7650;
+  border-radius: 50%;
+  color: #a8997b;
+  background: radial-gradient(circle at 60% 25%, #4b4238, #2a231c 55%, #14100c);
+  box-shadow: inset 0 0 0 3px #1a140e, inset 0 0 0 4px rgba(201, 162, 74, 0.4), 0 3px 9px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  user-select: none;
+}
+.medal[hidden] { display: none; }
+.medal svg, .search-wrap > svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.medal svg { width: 23px; height: 23px; }
+.medal input { position: absolute; opacity: 0; pointer-events: none; }
+button.medal { color: #e3cc93; }
+.medal:has(input:checked), .medal.active {
+  color: #ffe6a3;
+  border-color: var(--gold-bright);
+  box-shadow: inset 0 0 0 3px #1a140e, inset 0 0 0 4px rgba(242, 207, 107, 0.75), 0 0 12px rgba(242, 207, 107, 0.45), 0 3px 9px rgba(0, 0, 0, 0.7);
+}
+.medal:hover, .leaflet-bar a:hover { color: #fff6da; border-color: var(--gold-bright); }
+.medal:focus-visible, .medal:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.medal .name {
+  position: absolute;
+  right: 56px;
+  padding: 5px 12px;
+  border-radius: 13px;
+  background: rgba(22, 17, 12, 0.92);
+  color: var(--ui-text);
+  font: 15px Philosopher, var(--serif);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.medal:hover .name, .medal:focus-visible .name, .medal:has(input:focus-visible) .name { opacity: 1; }
+/* На телефоне навести нельзя: подписи видны, пока меню раскрыто. */
+@media (hover: none) { #controls-body .name { opacity: 1; } #controls-toggle .name { display: none; } }
+
+.leaflet-touch .leaflet-bar, .leaflet-bar { border: none; box-shadow: none; }
+.leaflet-left .leaflet-control-zoom { margin: 12px 0 0 12px; }
+.leaflet-control-zoom a, .leaflet-control-zoom a:hover { width: 42px !important; height: 42px !important; margin-bottom: 8px; border-radius: 50% !important; color: #e3cc93; font: 24px/1 Philosopher, var(--serif) !important; text-indent: 0; }
+.leaflet-control-zoom a.leaflet-disabled { opacity: 0.6; cursor: default; }
 
 /* ---------- Названия на карте ---------- */
 .map-label { pointer-events: none; }
@@ -191,10 +252,10 @@ html, body {
 
 /* ---------- Боковая панель ---------- */
 #panel {
-  top: 70px;
-  right: 12px;
+  top: 12px;
+  right: 72px;
   bottom: 12px;
-  width: min(380px, calc(100vw - 24px));
+  width: min(380px, calc(100vw - 84px));
   padding: 18px 20px 20px;
   overflow-y: auto;
   background: var(--parchment);
@@ -360,9 +421,9 @@ html, body {
 }
 
 @media (max-width: 700px) {
-  #topbar { left: 50px; right: 64px; }
+  #topbar { left: 64px; right: 72px; }
   #topbar .title { display: none; }
   #search { width: 100%; }
   .search-wrap { flex: 1; }
-  #panel { top: auto; height: 55vh; left: 12px; width: auto; }
+  #panel { top: auto; height: 55vh; left: 12px; right: 12px; width: auto; }
 }

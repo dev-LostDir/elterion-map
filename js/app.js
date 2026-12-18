@@ -46,10 +46,18 @@
     attributionControl: false,
     zoomControl: true
   });
+  function box(x0, y0, x1, y1) { return L.latLngBounds(toLL(x0, y1), toLL(x1, y0)); }
+  // Карта лежит на столе: стол под ней, а диск, лира и мелочи чуть заходят на её край.
+  map.createPane('table').style.zIndex = 390;
+  map.createPane('props').style.zIndex = 402;
+  L.imageOverlay('assets/table/table.jpg', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map);
   L.imageOverlay(DATA.image.url, bounds).addTo(map);
-  map.fitBounds(bounds);
-  map.setMinZoom(Math.floor(map.getZoom() * 4) / 4 - 0.5);
-  map.setMaxBounds(bounds.pad(0.2));
+  [['disc', -1032, 1522, -14, 2502], ['lyre', 4097, 1238, 5080, 2424], ['coin', -344, 2480, -60, 2770], ['dagger', 4083, 2641, 4665, 3196]].forEach(function (p) {
+    L.imageOverlay('assets/table/' + p[0] + '.webp', box(p[1], p[2], p[3], p[4]), { pane: 'props' }).addTo(map);
+  });
+  map.fitBounds(box(-130, -300, W + 130, H + 300));
+  map.setMinZoom(Math.floor(map.getZoom() * 4) / 4 - 0.25);
+  map.setMaxBounds(box(-1500, -1400, 5600, 4480));
 
   map.createPane('regions').style.zIndex = 410;
   map.createPane('places').style.zIndex = 420;
@@ -473,6 +481,9 @@
     render();
     if (selected) { if (isVisible(selected)) openPanel(selected); else closePanel(); }
   });
+  var saved = null;
+  try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+  if (!saved && window.innerWidth <= 700) settings.collapsed = true; // на телефоне меню сначала свёрнуто
   if (settings.collapsed) controls.classList.add('collapsed');
   document.getElementById('controls-toggle').addEventListener('click', function () {
     settings.collapsed = !controls.classList.contains('collapsed');

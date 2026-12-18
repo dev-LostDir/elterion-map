@@ -12,24 +12,25 @@
   <div id="map"></div>
 
   <!-- Заголовок и поиск -->
-  <div id="topbar" class="ui-box">
+  <div id="topbar">
     <div class="title">Эльтерион</div>
     <div class="search-wrap">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>
       <input id="search" type="search" placeholder="Найти место…" autocomplete="off" spellcheck="false">
       <ul id="search-results" hidden></ul>
     </div>
   </div>
 
   <!-- Настройки слоёв -->
-  <div id="controls" class="ui-box">
-    <button id="controls-toggle" class="icon-btn" title="Слои и настройки">☰</button>
+  <div id="controls">
+    <button id="controls-toggle" class="medal" aria-label="Слои и настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span class="name">Меню</span></button>
     <div id="controls-body">
-      <label><input type="checkbox" id="opt-regions" checked> Регионы</label>
-      <label><input type="checkbox" id="opt-towns" checked> Города</label>
-      <label><input type="checkbox" id="opt-landmarks" checked> Ориентиры</label>
-      <label data-master hidden><input type="checkbox" id="opt-master"> Режим мастера</label>
-      <button id="code-btn" class="btn secondary">Ввести код</button>
-      <button data-master hidden id="editor-toggle" class="btn">✎ Редактор</button>
+      <label class="medal"><input type="checkbox" id="opt-regions" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-11 4 6 3-4 5 9z"/></svg><span class="name">Регионы</span></label>
+      <label class="medal"><input type="checkbox" id="opt-towns" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8h3v2h3V5h4v5h3V8h3v12h-6v-4h-4v4z"/></svg><span class="name">Города</span></label>
+      <label class="medal"><input type="checkbox" id="opt-landmarks" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.400 6.200L21 12l-6.600 2.800L12 21l-2.400-6.200L3 12l6.600-2.800z"/></svg><span class="name">Ориентиры</span></label>
+      <label class="medal" data-master hidden><input type="checkbox" id="opt-master"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.700"/></svg><span class="name">Режим мастера</span></label>
+      <button id="code-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M11 12l8 8M16 17l3-3"/></svg><span class="name">Ввести код</span></button>
+      <button data-master hidden id="editor-toggle" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.200-4.500L16 4.700l3.300 3.300L8.500 18.800zM13.700 7l3.300 3.300"/></svg><span class="name">Редактор</span></button>
     </div>
   </div>
 

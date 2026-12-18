@@ -54,7 +54,7 @@
   })();
   function updateBadge() {
     var dirty = !sameAsOriginal() || Notes.dirty();
-    toggleBtn.textContent = (active ? '✕ Закрыть редактор' : '✎ Редактор') + (dirty || restoreOffer ? ' •' : '');
+    toggleBtn.querySelector('.name').textContent = (active ? 'Закрыть редактор' : 'Редактор') + (dirty || restoreOffer ? ' •' : '');
   }
 
   // ---------- Форматирование данных ----------
