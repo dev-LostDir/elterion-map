@@ -449,7 +449,7 @@
     h += '<label>Примечательное (по строке на пункт)</label><textarea id="ed-details">' + esc((o.details || []).join('\n')) + '</textarea>';
     h += '<label>Зацепки для приключений (по строке)</label><textarea id="ed-hooks">' + esc((o.hooks || []).join('\n')) + '</textarea>';
     function noteOf(pid) { return draft.notes ? draft.notes[pid] : draft.isNew ? '' : Notes.get(pid, o.id); }
-    if (Notes.ready()) h += '<label>Секрет мастера (только на этом компьютере)</label><textarea id="ed-secret">' + esc(noteOf(Notes.SECRET)) + '</textarea>';
+    if (Notes.ready()) h += '<label>Секрет мастера (на сайте виден только по коду мастера)</label><textarea id="ed-secret">' + esc(noteOf(Notes.SECRET)) + '</textarea>';
     Notes.players().forEach(function (p) {
       h += '<label>Заметки для ' + esc(p.name) + '</label><textarea id="ed-note-' + esc(p.id) + '">' + esc(noteOf(p.id)) + '</textarea>';
     });

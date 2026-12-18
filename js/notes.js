@@ -8,11 +8,11 @@
   if (!App) return;
   var esc = App.esc;
   var CODE_KEY = 'elterion-map-player-code', EDIT_KEY = 'elterion-map-notes-edits';
-  var SECRET = '*secret'; // секреты мастера хранятся рядом с заметками, но на сайт не попадают совсем
+  var SECRET = '*secret'; // секреты мастера; на сайте открываются только кодом мастера
 
   var priv = null;   // исходные заметки, только у мастера
   var edits = {};    // правки мастера, которых ещё нет в файле: { игрок: { место: текст } }
-  var me = null;     // открытый игрок: { name, notes } или { name, id } у мастера
+  var me = null;     // кто открыт: { name, notes }, { name, id } при наличии priv или { master: true, … } по коду мастера
 
   // ---------- Хранилище браузера ----------
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
@@ -28,6 +28,7 @@
 
   async function openBox(code) {
     if (priv) {
+      if (priv.master && code && cleanCode(priv.master.code) === code) return { master: true };
       var p = priv.players.filter(function (x) { return cleanCode(x.code) === code && code; })[0];
       return p ? { name: p.name, id: p.id } : null;
     }
@@ -67,9 +68,10 @@
       String(text).split(/\n+/).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>';
   }
   App.notesHtml = function (o, master) {
-    if (master && priv) {
-      var secret = privNote(SECRET, o.id);
-      return priv.players.map(function (p) { return section(p.name, privNote(p.id, o.id)); }).join('') +
+    var all = me && me.master;
+    if (priv ? master || all : all) {
+      var secret = priv ? privNote(SECRET, o.id) : me.secrets[o.id];
+      return (priv || me).players.map(function (p) { return section(p.name, priv ? privNote(p.id, o.id) : p.notes[o.id]); }).join('') +
         (secret ? '<h3>Секрет мастера</h3><div class="p-secret">' + esc(secret).replace(/\n+/g, '<br>') + '</div>' : '');
     }
     if (!me) return '';
@@ -79,13 +81,18 @@
   // ---------- Окно с кодом ----------
   var btn = document.getElementById('code-btn');
   var dlg = document.getElementById('code-dialog');
+  function title() { return me.master ? 'Заметки мастера' : 'Заметки для ' + me.name; }
   function refresh() {
-    btn.textContent = me ? 'Заметки для ' + me.name : 'Ввести код';
-    if (App.selected) App.openPanel(App.selected);
+    btn.textContent = me ? title() : 'Ввести код';
+    var master = !!(me && me.master);
+    if (App.masterKey !== master) { App.masterKey = master; App.render(); } // скрытые места
+    if (App.selected) { if (App.isVisible(App.selected)) App.openPanel(App.selected); else App.closePanel(); }
   }
   function drawDialog() {
     dlg.innerHTML = me
-      ? '<h2>Заметки для ' + esc(me.name) + '</h2><p>Нажимай на названия на карте: твои заметки видны внизу описания. Браузер запомнил код, вводить его снова не нужно.</p>' +
+      ? '<h2>' + esc(title()) + '</h2><p>' + (me.master
+        ? 'Внизу описаний видны секреты и заметки всех игроков. Браузер запомнил код: на чужом устройстве не забудь нажать «Выйти».'
+        : 'Нажимай на названия на карте: твои заметки видны внизу описания. Браузер запомнил код, вводить его снова не нужно.') + '</p>' +
         '<div class="row"><button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="forget">Выйти</button></div>'
       : '<form><h2>Личный код</h2><p>Введи код от мастера, чтобы увидеть заметки своего персонажа.</p>' +
         '<input id="code-input" type="text" aria-label="Личный код" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
@@ -119,7 +126,7 @@
   async function enter(fromLink) {
     try {
       if (fromLink) {
-        App.toast(await unlock(fromLink) ? 'Открыты заметки для ' + me.name : 'Код из ссылки не подошёл');
+        App.toast(await unlock(fromLink) ? 'Открыто: ' + title() : 'Код из ссылки не подошёл');
         if (me) return;
       }
       if (read(CODE_KEY)) await unlock(read(CODE_KEY));

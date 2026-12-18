@@ -98,7 +98,7 @@
     return null;
   }
   function isRegion(obj) { return DATA.regions.indexOf(obj) !== -1; }
-  function isVisible(obj) { return settings.master || !obj.hidden; }
+  function isVisible(obj) { return settings.master || !!(App && App.masterKey) || !obj.hidden; }
 
   // ---------- Надписи ----------
   // Названия — настоящий текст поверх карты. label.line — линия, вдоль которой он идёт,
@@ -494,9 +494,10 @@
 
   // ---------- Доступ для редактора ----------
   var App = window.ElterionApp = {
-    local: LOCAL, map: map, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
+    local: LOCAL, masterKey: false, // masterKey: на сайте введён код мастера
+    map: map, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
     render: render, select: select, openPanel: openPanel, closePanel: closePanel,
-    findById: findById, isRegion: isRegion, toast: toast,
+    findById: findById, isRegion: isRegion, isVisible: isVisible, toast: toast,
     labelBand: labelBand, hasLabel: hasLabel,
     setInteractive: function (v) { interactive = v; render(); },
     setEditMode: function (v) { editMode = v; interactive = true; render(); },
