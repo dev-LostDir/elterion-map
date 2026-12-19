@@ -50,7 +50,7 @@
   // Карта лежит на столе: стол под ней, а диск, лира и мелочи чуть заходят на её край.
   map.createPane('table').style.zIndex = 390;
   map.createPane('props').style.zIndex = 402;
-  L.imageOverlay('assets/table/table.jpg', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map);
+  L.imageOverlay('assets/table/table.jpg?2', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map);
   L.imageOverlay(DATA.image.url, bounds).addTo(map);
   [['sign', 3440, 2400, 4000, 2960],
    ['stack1', -1302, -918, -228, 107],
