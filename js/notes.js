@@ -1,20 +1,17 @@
-/* Личные заметки игроков. На сайте лежит только зашифрованный data/notes.enc.js,
-   код игрока превращает его обратно в текст. У мастера на компьютере рядом есть
-   private/notes.js с исходными текстами, его правит редактор. */
+/* Живые данные карты: загрузка из базы, личные коды игроков и вход мастера. */
 (function () {
   'use strict';
 
-  var App = window.ElterionApp;
-  if (!App) return;
+  var App = window.ElterionApp, DB = window.ElterionDB;
+  if (!App || !DB) return;
   var esc = App.esc;
-  var CODE_KEY = 'elterion-map-player-code', EDIT_KEY = 'elterion-map-notes-edits';
-  var SECRET = '*secret'; // секреты мастера; на сайте открываются только кодом мастера
+  var CODE_KEY = 'elterion-map-player-code', CACHE_KEY = 'elterion-map-cache';
+  var POLL_MS = 30000;
 
-  var priv = null;   // исходные заметки, только у мастера
-  var edits = {};    // правки мастера, которых ещё нет в файле: { игрок: { место: текст } }
-  var me = null;     // кто открыт: { name, notes }, { name, id } при наличии priv или { master: true, … } по коду мастера
+  var me = null;      // игрок, чей код введён: { name, notes }
+  var master = null;  // данные мастера: { players, secrets, notes }
+  var version = null; // номер последнего изменения в базе, которое уже на экране
 
-  // ---------- Хранилище браузера ----------
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function write(key, v) { try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch (e) {} }
 
@@ -24,31 +21,9 @@
   function cleanCode(s) {
     return String(s || '').toUpperCase().replace(/[А-Я]/g, function (c) { return TWINS[c] || c; }).replace(/[^A-Z0-9]/g, '');
   }
-  function bytes(b64) { return Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); }); }
-
-  async function openBox(code) {
-    if (priv) {
-      if (priv.master && code && cleanCode(priv.master.code) === code) return { master: true };
-      var p = priv.players.filter(function (x) { return cleanCode(x.code) === code && code; })[0];
-      return p ? { name: p.name, id: p.id } : null;
-    }
-    var enc = window.MAP_NOTES_ENC;
-    if (!enc || !window.crypto || !crypto.subtle) throw new Error('no crypto');
-    var raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
-    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(enc.salt), iterations: enc.iterations },
-      raw, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    for (var i = 0; i < enc.boxes.length; i++) {
-      try {
-        var out = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(enc.boxes[i].iv) }, key, bytes(enc.boxes[i].data));
-        return JSON.parse(new TextDecoder().decode(out));
-      } catch (e) { /* чужой сундучок, пробуем следующий */ }
-    }
-    return null;
-  }
-
   async function unlock(text) {
     var code = cleanCode(text);
-    var found = code ? await openBox(code) : null;
+    var found = code ? await DB.openCode(code) : null;
     if (!found) return false;
     me = found;
     write(CODE_KEY, code);
@@ -57,63 +32,139 @@
   }
   function forget() { me = null; write(CODE_KEY, null); refresh(); }
 
-  // ---------- Тексты ----------
-  function privNote(pid, oid) {
-    if (edits[pid] && edits[pid][oid] !== undefined) return edits[pid][oid];
-    return fileNote(pid, oid);
+  // ---------- Загрузка ----------
+  function unpack(rows) {
+    var out = { regions: [], places: [] };
+    rows.forEach(function (r) {
+      var o = Object.assign({ id: r.id }, r.data);
+      if (r.hidden) o.hidden = true;
+      if (r.kind === 'region') { if (o.points && o.points.length > 2) out.regions.push(o); }
+      else if (r.kind === 'place') out.places.push(o);
+    });
+    return out;
   }
+  function show(rows) {
+    var d = unpack(rows);
+    if (d.regions.length + d.places.length) App.replaceData(d.regions, d.places); // пустой ответ карту не стирает
+  }
+
+  var loading = null, again = false;
+  // Несколько просьб обновиться подряд сливаются в одну, но последняя всегда получает свежие данные.
+  function load() {
+    if (loading) { again = true; return loading; }
+    loading = (async function () {
+      try { do { again = false; await loadOnce(); } while (again); } finally { loading = null; }
+    })();
+    return loading;
+  }
+  async function loadOnce() {
+    var code = read(CODE_KEY);
+    try {
+      var v = await DB.version();
+      var got = await Promise.all([DB.objects(), DB.signedIn() ? DB.masterData() : null, code ? DB.openCode(code) : null]);
+      if (App.busy && App.busy()) return; // открыта форма редактора: обновимся, когда её закроют
+      master = DB.signedIn() ? got[1] : null;
+      if (code === read(CODE_KEY)) {
+        me = got[2];
+        if (code && !me) write(CODE_KEY, null); // код заменили или он от старой версии
+      }
+      if (!master) write(CACHE_KEY, JSON.stringify(got[0]));
+      App.master = !!master;
+      show(got[0]);
+      version = v;
+      refresh();
+      App.openHash();
+    } catch (e) {
+      if (e.signedOut) { master = null; refresh(); App.toast('Вход мастера закончился, войди заново'); again = true; return; }
+      throw e;
+    }
+  }
+  async function poll() {
+    if (document.hidden || loading || (App.busy && App.busy())) return;
+    try { if (version === null || await DB.version() !== version) await load(); } catch (e) { /* нет связи: попробуем позже */ }
+  }
+
+  // ---------- Тексты в описании ----------
   function section(name, text) {
     if (!text) return '';
     return '<h3>Заметки для ' + esc(name) + '</h3><div class="p-notes">' +
       String(text).split(/\n+/).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>';
   }
-  App.notesHtml = function (o, master) {
-    var all = me && me.master;
-    if (priv ? master || all : all) {
-      var secret = priv ? privNote(SECRET, o.id) : me.secrets[o.id];
-      return (priv || me).players.map(function (p) { return section(p.name, priv ? privNote(p.id, o.id) : p.notes[o.id]); }).join('') +
+  App.notesHtml = function (o, masterMode) {
+    if (master && masterMode) {
+      var secret = master.secrets[o.id];
+      return master.players.map(function (p) { return section(p.name, (master.notes[p.id] || {})[o.id]); }).join('') +
         (secret ? '<h3>Секрет мастера</h3><div class="p-secret">' + esc(secret).replace(/\n+/g, '<br>') + '</div>' : '');
     }
-    if (!me) return '';
-    return section(me.name, me.id ? privNote(me.id, o.id) : me.notes[o.id]);
+    return me ? section(me.name, me.notes[o.id]) : '';
   };
 
-  // ---------- Окно с кодом ----------
+  // ---------- Окно входа ----------
   var btn = document.getElementById('code-btn');
   var dlg = document.getElementById('code-dialog');
-  function title() { return me.master ? 'Заметки мастера' : 'Заметки для ' + me.name; }
+  function title() { return master ? 'Мастер' : 'Заметки для ' + me.name; }
   function refresh() {
-    btn.querySelector('.name').textContent = me ? title() : 'Ввести код';
-    btn.classList.toggle('active', !!me);
-    var master = !!(me && me.master);
-    if (App.masterKey !== master) { App.masterKey = master; App.render(); } // скрытые места
-    if (App.selected) { if (App.isVisible(App.selected)) App.openPanel(App.selected); else App.closePanel(); }
+    var on = !!(master || me);
+    btn.querySelector('.name').textContent = on ? title() : 'Ввести код';
+    btn.classList.toggle('active', on);
+    App.setMaster(!!master);
+    if (window.ElterionEditor) ElterionEditor.refresh();
   }
-  function drawDialog() {
-    dlg.innerHTML = me
-      ? '<h2>' + esc(title()) + '</h2><p>' + (me.master
-        ? 'Внизу описаний видны секреты и заметки всех игроков. Браузер запомнил код: на чужом устройстве не забудь нажать «Выйти».'
+  var ROW = '<div class="row">', CLOSE = '<button type="button" class="btn secondary" data-do="close">Отмена</button>';
+  function drawDialog(kind) {
+    if (kind === 'master') {
+      dlg.innerHTML = '<form data-form="master"><h2>Вход мастера</h2>' +
+        '<label for="m-email">Почта</label><input id="m-email" type="email" autocomplete="username" required>' +
+        '<label for="m-pass">Пароль</label><input id="m-pass" type="password" autocomplete="current-password" required>' +
+        '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Войти</button>' + CLOSE + '</div></form>';
+    } else if (master || me) {
+      dlg.innerHTML = '<h2>' + esc(title()) + '</h2><p>' + (master
+        ? 'В меню есть «Режим мастера» и «Редактор». Всё, что сохранишь, появится у игроков примерно через полминуты. На чужом устройстве не забудь нажать «Выйти».'
         : 'Нажимай на названия на карте: твои заметки видны внизу описания. Браузер запомнил код, вводить его снова не нужно.') + '</p>' +
-        '<div class="row"><button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="forget">Выйти</button></div>'
-      : '<form><h2>Личный код</h2><p>Введи код от мастера, чтобы увидеть заметки своего персонажа.</p>' +
+        ROW + '<button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="' + (master ? 'logout' : 'forget') + '">Выйти</button></div>' +
+        (master ? '' : '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>');
+    } else {
+      dlg.innerHTML = '<form data-form="code"><h2>Личный код</h2><p>Введи код от мастера, чтобы увидеть заметки своего персонажа.</p>' +
         '<input id="code-input" type="text" aria-label="Личный код" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
-        '<p class="error" role="alert"></p>' +
-        '<div class="row"><button class="btn">Открыть заметки</button><button type="button" class="btn secondary" data-do="close">Отмена</button></div></form>';
+        '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Открыть заметки</button>' + CLOSE + '</div></form>' +
+        '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>';
+    }
   }
-  btn.addEventListener('click', function () { drawDialog(); dlg.showModal(); });
-  dlg.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-do]');
-    if (b && b.dataset.do === 'forget') forget();
-    if (b || e.target === dlg) dlg.close();
+  btn.addEventListener('click', function () { drawDialog(master && !DB.signedIn() ? 'master' : ''); dlg.showModal(); });
+  dlg.addEventListener('close', function () { if (!dlg.open) dlg.innerHTML = ''; }); // не оставляем пароль на странице
+  dlg.addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-do]'), act = b && b.dataset.do;
+    if (act === 'master') { drawDialog('master'); document.getElementById('m-email').focus(); return; }
+    if (act === 'logout' && App.busy && App.busy() && !confirm('Открыта форма редактора, несохранённое пропадёт. Выйти?')) return;
+    if (act || e.target === dlg) dlg.close();
+    if (act === 'forget') forget();
+    if (act === 'logout') {
+      if (window.ElterionEditor) ElterionEditor.close();
+      var out = DB.logout();
+      master = null; refresh();
+      await out;
+      load().catch(function () {});
+    }
   });
   dlg.addEventListener('submit', async function (e) {
     e.preventDefault();
-    var err = dlg.querySelector('.error'), go = dlg.querySelector('form .btn');
+    var form = e.target, err = form.querySelector('.error'), go = form.querySelector('.btn');
     go.disabled = true; err.textContent = '';
     try {
-      if (await unlock(document.getElementById('code-input').value)) drawDialog();
+      if (form.dataset.form === 'master') {
+        await DB.login(document.getElementById('m-email').value.trim(), document.getElementById('m-pass').value);
+        App.showMaster();
+        await load();
+        dlg.close();
+        App.toast('Режим мастера включён');
+      } else if (await unlock(document.getElementById('code-input').value)) drawDialog();
       else err.textContent = 'Код не подошёл. Проверь, что он введён целиком.';
-    } catch (x) { err.textContent = 'Этот браузер не смог открыть заметки. Обнови его или попробуй другой.'; }
+    } catch (x) {
+      err.textContent = x.code === 'not_master' ? 'Этот вход не принадлежит мастеру карты.'
+        : x.status === 400 ? (x.code === 'email_not_confirmed' ? 'Почта ещё не подтверждена в Supabase.' : 'Почта или пароль не подошли.')
+        : x.status === 429 ? 'Слишком много попыток. Подожди пару минут.'
+        : 'Нет связи с базой. Проверь интернет и попробуй ещё раз.';
+    }
     go.disabled = false;
   });
 
@@ -124,64 +175,29 @@
     history.replaceState(null, '', location.pathname + location.search);
     return m[1];
   }
-  async function enter(fromLink) {
-    try {
-      if (fromLink) {
-        App.toast(await unlock(fromLink) ? 'Открыто: ' + title() : 'Код из ссылки не подошёл');
-        if (me) return;
-      }
-      if (read(CODE_KEY)) await unlock(read(CODE_KEY));
-    } catch (e) { if (fromLink) App.toast('Этот браузер не смог открыть заметки'); }
+  async function enter(code) {
+    try { App.toast(await unlock(code) ? 'Открыто: Заметки для ' + me.name : 'Код из ссылки не подошёл'); }
+    catch (e) { App.toast('Нет связи с базой, заметки не открылись'); }
   }
   window.addEventListener('hashchange', function () { var c = codeFromLink(); if (c) enter(c); });
 
-  // ---------- Для редактора (только у мастера) ----------
-  function fileNote(pid, oid) { return ((pid === SECRET ? priv.secrets : priv.notes[pid]) || {})[oid] || ''; }
-  function saveEdits() {
-    Object.keys(edits).forEach(function (p) {
-      Object.keys(edits[p]).forEach(function (o) { if (edits[p][o] === fileNote(p, o)) delete edits[p][o]; });
-      if (!Object.keys(edits[p]).length) delete edits[p];
-    });
-    write(EDIT_KEY, Object.keys(edits).length ? JSON.stringify(edits) : null);
-  }
-  var Notes = window.ElterionNotes = {
-    SECRET: SECRET,
-    onready: null,
-    ready: function () { return !!priv; },
-    players: function () { return priv ? priv.players : []; },
-    get: privNote,
-    set: function (oid, texts) {
-      if (!priv) return;
-      Object.keys(texts).forEach(function (pid) { (edits[pid] = edits[pid] || {})[oid] = texts[pid]; });
-      saveEdits();
-    },
-    dirty: function () { return Object.keys(edits).length > 0; },
-    reset: function () { edits = {}; saveEdits(); refresh(); },
-    serialize: function () {
-      var out = JSON.parse(JSON.stringify(priv));
-      Object.keys(edits).forEach(function (p) {
-        var to = p === SECRET ? (out.secrets = out.secrets || {}) : (out.notes[p] = out.notes[p] || {});
-        Object.keys(edits[p]).forEach(function (o) { if (edits[p][o]) to[o] = edits[p][o]; else delete to[o]; });
-      });
-      return 'window.MAP_PRIVATE = ' + JSON.stringify(out, null, 2) + ';\n';
-    }
+  // ---------- Для редактора ----------
+  window.ElterionNotes = {
+    ready: function () { return !!master; },
+    players: function () { return master ? master.players : []; },
+    secret: function (oid) { return (master && master.secrets[oid]) || ''; },
+    get: function (pid, oid) { return (master && (master.notes[pid] || {})[oid]) || ''; },
+    reload: load, poll: poll, site: 'https://dev-lostdir.github.io/elterion-map/'
   };
 
   // ---------- Запуск ----------
   var linkCode = codeFromLink();
-  if (!App.local) { enter(linkCode); return; }
-  var s = document.createElement('script');
-  s.src = 'private/notes.js';
-  s.onerror = function () { enter(linkCode); };
-  s.onload = function () {
-    priv = window.MAP_PRIVATE || null;
-    if (priv) {
-      try { edits = JSON.parse(read(EDIT_KEY) || '{}'); } catch (e) { edits = {}; }
-      saveEdits();
-      if (Notes.onready) Notes.onready();
-      if (App.selected) App.openPanel(App.selected);
-    }
-    enter(linkCode);
-  };
-  document.head.appendChild(s);
+  try { var cached = JSON.parse(read(CACHE_KEY) || 'null'); if (cached) show(cached); } catch (e) { write(CACHE_KEY, null); }
+  (async function () {
+    if (linkCode) await enter(linkCode);
+    try { await load(); } catch (e) { if (DB.signedIn() || read(CODE_KEY)) App.toast('Нет связи с базой, показана сохранённая карта'); }
+  })();
+  setInterval(poll, POLL_MS);
+  document.addEventListener('visibilitychange', poll);
+  window.addEventListener('online', poll);
 })();

@@ -28,10 +28,6 @@
   // ---------- Настройки ----------
   var settings = { regions: true, towns: true, landmarks: true, master: false, collapsed: false };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
-  // Режим мастера и редактор есть только в копии на компьютере мастера, на сайте их нет.
-  var LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  if (!LOCAL) settings.master = false;
-  document.querySelectorAll('[data-master]').forEach(function (el) { el.hidden = !LOCAL; });
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {} }
 
   // ---------- Карта ----------
@@ -121,7 +117,8 @@
     return null;
   }
   function isRegion(obj) { return DATA.regions.indexOf(obj) !== -1; }
-  function isVisible(obj) { return settings.master || !!(App && App.masterKey) || !obj.hidden; }
+  function masterMode() { return !!(App && App.master && settings.master); }
+  function isVisible(obj) { return !obj.hidden || masterMode(); }
 
   // ---------- Надписи ----------
   // Названия — настоящий текст поверх карты. label.line — линия, вдоль которой он идёт,
@@ -386,7 +383,7 @@
     if (o.description) html += String(o.description).split(/\n+/).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
     if (o.details && o.details.length) html += '<h3>Примечательное</h3>' + list(o.details);
     if (o.hooks && o.hooks.length) html += '<h3>Зацепки для приключений</h3>' + list(o.hooks);
-    if (App.notesHtml) html += App.notesHtml(o, settings.master);
+    if (App.notesHtml) html += App.notesHtml(o, masterMode());
     if (isRegion(o)) {
       var ps = placesIn(o);
       if (ps.length) {
@@ -492,10 +489,43 @@
   bindOpt('opt-regions', 'regions', applyLayerVisibility);
   bindOpt('opt-towns', 'towns', applyLayerVisibility);
   bindOpt('opt-landmarks', 'landmarks', applyLayerVisibility);
-  bindOpt('opt-master', 'master', function () {
+  bindOpt('opt-master', 'master', redraw);
+  function redraw() {
     render();
-    if (selected) { if (isVisible(selected)) openPanel(selected); else closePanel(); }
-  });
+    if (selected) { if (isVisible(selected)) refreshPanel(); else closePanel(); }
+  }
+  function refreshPanel() {
+    if (panel.hidden) return;
+    var top = panel.scrollTop;
+    openPanel(selected);
+    panel.scrollTop = top;
+  }
+  // Кнопки мастера видны только после входа.
+  function setMaster(v) {
+    App.master = v;
+    document.querySelectorAll('[data-master]').forEach(function (el) { el.hidden = !v; });
+    redraw();
+  }
+  function showMaster() {
+    settings.master = document.getElementById('opt-master').checked = true;
+    saveSettings();
+  }
+  // Свежие данные из базы: меняем содержимое, а открытое место и положение карты оставляем.
+  function replaceData(regions, places) {
+    if (JSON.stringify([regions, places]) === JSON.stringify([DATA.regions, DATA.places])) return;
+    var id = selected && selected.id;
+    DATA.regions = regions;
+    DATA.places = places;
+    if (id) { selected = findById(id); if (!selected) closePanel(); }
+    redraw();
+  }
+  // Ссылка вида index.html#hisetsu сразу открывает место.
+  function openHash() {
+    if (selected || location.hash.length < 2) return;
+    var o = null;
+    try { o = findById(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+    if (o && isVisible(o) && !editMode) select(o, true);
+  }
   var saved = null;
   try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
   if (!saved && window.innerWidth <= 700) settings.collapsed = true; // на телефоне меню сначала свёрнуто
@@ -520,7 +550,7 @@
 
   // ---------- Доступ для редактора ----------
   var App = window.ElterionApp = {
-    local: LOCAL, masterKey: false, // masterKey: на сайте введён код мастера
+    master: false, setMaster: setMaster, showMaster: showMaster, replaceData: replaceData, openHash: openHash,
     map: map, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
     render: render, select: select, openPanel: openPanel, closePanel: closePanel,
     findById: findById, isRegion: isRegion, isVisible: isVisible, toast: toast,
@@ -535,9 +565,5 @@
   // Ширина текста известна только после загрузки шрифтов, поэтому перерисовываем.
   if (document.fonts) Promise.all([document.fonts.load('40px "Ruslan Display"', 'Жя'), document.fonts.load('40px Philosopher', 'Жя')]).then(render, function () {});
 
-  // Ссылка вида index.html#hisetsu сразу открывает место.
-  if (location.hash.length > 1) {
-    var o = findById(decodeURIComponent(location.hash.slice(1)));
-    if (o && isVisible(o)) setTimeout(function () { select(o, true); }, 300);
-  }
+  setTimeout(openHash, 300);
 })();

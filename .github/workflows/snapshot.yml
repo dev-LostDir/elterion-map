@@ -1,0 +1,29 @@
+name: Копия карты из базы
+on:
+  schedule:
+    - cron: '17 5,13,21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  actions: write
+concurrency: snapshot
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/snapshot.js
+      - name: Не дать GitHub отключить расписание без новых правок
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/snapshot.yml/enable"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/places.js; then echo "Изменений нет"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Копия карты из базы" -- data/places.js
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
