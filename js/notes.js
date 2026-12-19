@@ -88,6 +88,16 @@
     try { if (version === null || await DB.version() !== version) await load(); } catch (e) { /* нет связи: попробуем позже */ }
   }
 
+  // Сигнал о правке. Частые сигналы сливаются, чтобы не дёргать базу чаще двух раз в секунду.
+  var lastSignal = 0, signalTimer = null;
+  function signal() {
+    clearTimeout(signalTimer);
+    var wait = lastSignal + 500 - Date.now();
+    if (wait > 0) { signalTimer = setTimeout(signal, wait); return; }
+    lastSignal = Date.now();
+    if (loading) again = true; else poll();
+  }
+
   // ---------- Тексты в описании ----------
   function section(name, text) {
     if (!text) return '';
@@ -124,7 +134,7 @@
         '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Войти</button>' + CLOSE + '</div></form>';
     } else if (master || me) {
       dlg.innerHTML = '<h2>' + esc(title()) + '</h2><p>' + (master
-        ? 'В меню есть «Режим мастера», «Путь» и «Редактор». Всё, что сохранишь, появится у игроков примерно через полминуты. На чужом устройстве не забудь нажать «Выйти».'
+        ? 'В меню есть «Режим мастера», «Путь» и «Редактор». Всё, что сохранишь, сразу появится у игроков. На чужом устройстве не забудь нажать «Выйти».'
         : 'Нажимай на названия на карте: твои заметки видны внизу описания. Браузер запомнил код, вводить его снова не нужно.') + '</p>' +
         ROW + '<button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="' + (master ? 'logout' : 'forget') + '">Выйти</button></div>' +
         (master ? '' : '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>');
@@ -203,7 +213,8 @@
     if (linkCode) await enter(linkCode);
     try { await load(); } catch (e) { if (DB.signedIn() || read(CODE_KEY)) App.toast('Нет связи с базой, показана сохранённая карта'); }
   })();
-  setInterval(poll, POLL_MS);
+  DB.listen(signal);
+  setInterval(poll, POLL_MS); // запасной путь, если живой связи нет
   document.addEventListener('visibilitychange', poll);
   window.addEventListener('online', poll);
 })();

@@ -154,13 +154,13 @@
     fn();
     if (same(before, st)) { draw(); return; }
     dirty = true; rev++; failed = '';
-    clearTimeout(timer); timer = setTimeout(save, 500);
+    clearTimeout(timer); timer = setTimeout(save, 200);
     draw(); travel(before);
   }
   async function save() {
     clearTimeout(timer);
     if (saving || !dirty || !st.wps.length) return;
-    if (drag) { timer = setTimeout(save, 500); return; }
+    if (drag) { timer = setTimeout(save, 200); return; }
     saving = true; drawState();
     var mine = rev, full = Object.assign({ name: 'Отряд', at: st.wps[st.k] }, copy(st));
     try {

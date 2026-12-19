@@ -63,7 +63,55 @@
   function rpc(name, body) { return api('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }); }
   function rows(path) { return api('/rest/v1/' + path); }
 
+  // ---------- Живая связь ----------
+  // После сохранения карта мастера подаёт сигнал, и открытые карты сразу проверяют базу.
+  // В сигнале нет данных: что кому видно, по-прежнему решает база. Канал открытый, поэтому верить в нём нечему.
+  var ROOM = 'map', me = Math.random().toString(36).slice(2);
+  function announce() {
+    fetch(URL_ + '/realtime/v1/api/broadcast', { method: 'POST', keepalive: true, headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ topic: ROOM, event: 'changed', payload: { from: me }, private: false }] }) }).catch(function () {});
+  }
+  function told(promise) { return promise.then(function (r) { announce(); return r; }); }
+  function listen(onSignal) {
+    var ws = null, tries = 0, beat = null, waiting = false, retry = null;
+    function open() {
+      clearTimeout(retry);
+      var s;
+      try { s = ws = new WebSocket(URL_.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + KEY + '&vsn=1.0.0'); } catch (e) { return; }
+      function send(topic, event, payload, ref) { s.send(JSON.stringify({ topic: topic, event: event, payload: payload, ref: ref, join_ref: '1' })); }
+      s.onopen = function () {
+        send('realtime:' + ROOM, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } }, '1');
+        waiting = false;
+        beat = setInterval(function () {
+          if (waiting) { lost(); return; } // на прошлый стук не ответили: связь оборвалась молча
+          waiting = true;
+          send('phoenix', 'heartbeat', {}, 'beat');
+        }, 25000);
+      };
+      s.onmessage = function (e) {
+        var m;
+        try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m.event === 'phx_reply' && m.ref === 'beat') waiting = false;
+        else if (m.event === 'phx_reply' && m.ref === '1') {
+          if (m.payload && m.payload.status === 'ok') { tries = 0; onSignal(); } else lost(); // пока связи не было, могли что-то поменять
+        } else if (m.event === 'phx_error' || m.event === 'phx_close') lost();
+        else if (m.event === 'broadcast' && !(m.payload && m.payload.payload && m.payload.payload.from === me)) onSignal();
+      };
+      s.onclose = lost;
+      function lost() {
+        if (ws !== s) return;
+        ws = null;
+        clearInterval(beat);
+        s.close();
+        retry = setTimeout(open, Math.min(60000, 1000 * Math.pow(2, tries++)) * (0.7 + Math.random() * 0.6));
+      }
+    }
+    open();
+    window.addEventListener('online', function () { if (!ws) { tries = 0; open(); } });
+  }
+
   window.ElterionDB = {
+    listen: listen,
     signedIn: function () { return !!session; },
     login: async function (email, password) {
       accept(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }));
@@ -90,16 +138,18 @@
     save: function (kind, o, secret, notes, isNew) {
       var data = Object.assign({}, o);
       delete data.id; delete data.hidden;
-      return rpc('save_object', { p_id: o.id, p_kind: kind, p_hidden: !!o.hidden, p_data: data, p_secret: secret || '', p_notes: notes || {}, p_new: !!isNew });
+      return told(rpc('save_object', { p_id: o.id, p_kind: kind, p_hidden: !!o.hidden, p_data: data, p_secret: secret || '', p_notes: notes || {}, p_new: !!isNew }));
     },
     remove: async function (id) {
       var gone = await api('/rest/v1/objects?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=representation' } });
       if (!gone || !gone.length) throw new Error('not deleted');
+      announce();
     },
     addPlayer: function (p) { return api('/rest/v1/players', { method: 'POST', body: p }); },
     setCode: async function (id, hash) {
       var r = await api('/rest/v1/players?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { code_hash: hash }, headers: { Prefer: 'return=representation' } });
       if (!r || !r.length) throw new Error('not changed');
+      announce();
     },
     backup: async function () {
       var t = ['objects', 'players', 'secrets', 'notes'];
