@@ -45,7 +45,8 @@
   }
 
   // ---------- Включение редактора ----------
-  toggleBtn.addEventListener('click', function () { if (!active || leaveForm()) setActive(!active); });
+  toggleBtn.addEventListener('click', function () { if (!active && window.ElterionPath) ElterionPath.close();
+  if (!active || leaveForm()) setActive(!active); });
 
   // Форма открыта, и в ней что-то поменяли: спрашиваем, прежде чем закрыть.
   function changed() {

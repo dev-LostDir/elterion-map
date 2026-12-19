@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var App = window.ElterionApp, DB = window.ElterionDB;
+  var App = window.ElterionApp, DB = window.ElterionDB, Path = window.ElterionPath;
   if (!App || !DB) return;
   var esc = App.esc;
   var CODE_KEY = 'elterion-map-player-code', CACHE_KEY = 'elterion-map-cache';
@@ -43,9 +43,11 @@
     });
     return out;
   }
+  function busy() { return !!(App.busy && App.busy()) || !!(Path && Path.busy()); }
   function show(rows) {
     var d = unpack(rows);
     if (d.regions.length + d.places.length) App.replaceData(d.regions, d.places); // пустой ответ карту не стирает
+    if (Path) Path.load(rows.filter(function (r) { return r.id === 'party'; })[0], master && master.secrets.party);
   }
 
   var loading = null, again = false;
@@ -62,7 +64,7 @@
     try {
       var v = await DB.version();
       var got = await Promise.all([DB.objects(), DB.signedIn() ? DB.masterData() : null, code ? DB.openCode(code) : null]);
-      if (App.busy && App.busy()) return; // открыта форма редактора: обновимся, когда её закроют
+      if (busy()) return; // идёт правка: обновимся, когда её закончат
       master = DB.signedIn() ? got[1] : null;
       if (code === read(CODE_KEY)) {
         me = got[2];
@@ -80,7 +82,7 @@
     }
   }
   async function poll() {
-    if (document.hidden || loading || (App.busy && App.busy())) return;
+    if (document.hidden || loading || busy()) return;
     try { if (version === null || await DB.version() !== version) await load(); } catch (e) { /* нет связи: попробуем позже */ }
   }
 
@@ -109,6 +111,7 @@
     btn.classList.toggle('active', on);
     App.setMaster(!!master);
     if (window.ElterionEditor) ElterionEditor.refresh();
+    if (Path && !master) Path.close();
   }
   var ROW = '<div class="row">', CLOSE = '<button type="button" class="btn secondary" data-do="close">Отмена</button>';
   function drawDialog(kind) {
@@ -119,7 +122,7 @@
         '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Войти</button>' + CLOSE + '</div></form>';
     } else if (master || me) {
       dlg.innerHTML = '<h2>' + esc(title()) + '</h2><p>' + (master
-        ? 'В меню есть «Режим мастера» и «Редактор». Всё, что сохранишь, появится у игроков примерно через полминуты. На чужом устройстве не забудь нажать «Выйти».'
+        ? 'В меню есть «Режим мастера», «Путь» и «Редактор». Всё, что сохранишь, появится у игроков примерно через полминуты. На чужом устройстве не забудь нажать «Выйти».'
         : 'Нажимай на названия на карте: твои заметки видны внизу описания. Браузер запомнил код, вводить его снова не нужно.') + '</p>' +
         ROW + '<button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="' + (master ? 'logout' : 'forget') + '">Выйти</button></div>' +
         (master ? '' : '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>');
@@ -135,11 +138,12 @@
   dlg.addEventListener('click', async function (e) {
     var b = e.target.closest('[data-do]'), act = b && b.dataset.do;
     if (act === 'master') { drawDialog('master'); document.getElementById('m-email').focus(); return; }
-    if (act === 'logout' && App.busy && App.busy() && !confirm('Открыта форма редактора, несохранённое пропадёт. Выйти?')) return;
+    if (act === 'logout' && busy() && !confirm('Есть несохранённые правки, они пропадут. Выйти?')) return;
     if (act || e.target === dlg) dlg.close();
     if (act === 'forget') forget();
     if (act === 'logout') {
       if (window.ElterionEditor) ElterionEditor.close();
+      if (Path) Path.drop();
       var out = DB.logout();
       master = null; refresh();
       await out;

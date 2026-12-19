@@ -451,3 +451,44 @@ button.medal { color: #e3cc93; }
   #editor { top: auto; height: 46vh; }
   body.editing #coords { display: none; }
 }
+
+/* ---------- Путь отряда ---------- */
+.route-halo, .route-case, .route-dash, .route-past, .route-old { pointer-events: none; }
+.route-case { stroke: #2a0d0a; stroke-opacity: 0.75; }
+.route-halo { stroke: #ff8a3c; stroke-opacity: 0.4; animation: route-breath 3.2s ease-in-out infinite; }
+.route-halo.wide { stroke-opacity: 0.22; }
+.route-dash { stroke: #ffe39a; stroke-opacity: 1; stroke-linecap: butt; stroke-dasharray: 14px 9px; animation: route-flow 1.3s linear infinite; }
+.route-past { stroke: #f4ead3; stroke-opacity: 0.65; }
+.route-old { stroke: #1d1511; stroke-opacity: 0.75; stroke-dasharray: 1px 10px; }
+.route-grab { stroke-opacity: 0; cursor: grab; touch-action: none; }
+@keyframes route-flow { to { stroke-dashoffset: -23px; } }
+@keyframes route-breath { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .route-halo, .route-dash { animation: none; } }
+.party-icon { cursor: default; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)); }
+.party-icon svg { display: block; width: 100%; height: 100%; }
+.way-icon { display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.way-icon i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #2b160c; background: var(--gold-bright); color: #2b160c; font: 13px/17px Philosopher, var(--serif); text-align: center; }
+.way-icon svg { width: 26px; height: 26px; }
+.way-icon.passed { opacity: 0.6; }
+.way-icon.picked { box-shadow: 0 0 0 3px #fff6da; }
+.way-icon.leaflet-interactive { cursor: grab; }
+.route-days { padding: 2px 9px; border: 1px solid #8b7650; border-radius: 11px; background: rgba(22, 17, 12, 0.9); color: #ffe6a3; font: 15px Philosopher, var(--serif); box-shadow: none; }
+.route-days::before { display: none; }
+.routing .map-tip { display: none; }
+#path-panel { top: 70px; left: 12px; width: min(330px, calc(100vw - 24px)); max-height: calc(100vh - 82px); padding: 14px 16px; overflow-y: auto; font-size: 14px; }
+#path-panel h2 { margin: 0 0 6px; font-size: 20px; color: var(--gold-bright); }
+#path-panel .hint { margin: 6px 0; color: var(--ui-muted); line-height: 1.4; }
+#path-panel .hint.now { color: var(--ui-text); font-size: 15px; }
+#path-panel .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#path-panel .steps .btn { flex: 1; }
+#path-panel .btn:disabled { opacity: 0.45; cursor: default; }
+#path-panel .sum { margin: 10px 0; padding: 8px 10px; border: 1px solid rgba(201, 162, 74, 0.45); border-radius: 6px; }
+#path-panel .sum b { display: block; font-size: 16px; color: var(--gold-bright); }
+#path-panel .sum span { display: block; margin-top: 2px; color: var(--ui-muted); }
+#path-panel label { display: block; margin: 8px 0 2px; color: var(--ui-muted); }
+#path-panel .check { display: flex; align-items: center; gap: 6px; color: var(--ui-text); }
+#path-panel details { margin: 10px 0; }
+#path-panel summary { cursor: pointer; color: var(--ui-text); }
+#path-panel input[type=number], #path-panel select { width: 100%; margin-top: 2px; padding: 5px 7px; border: 1px solid #6d5c47; border-radius: 5px; background: #f7efdc; color: var(--ink); font: 14px var(--serif); }
+#path-panel .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+@media (max-width: 700px) { #path-panel { top: auto; bottom: 12px; max-height: 42vh; } }
