@@ -150,6 +150,7 @@ html, body {
 }
 #controls-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 #controls.collapsed #controls-body { display: none; }
+#controls.collapsed.closing #controls-body { display: flex; pointer-events: none; }
 .medal, .leaflet-bar a, .leaflet-bar a:hover {
   position: relative;
   display: flex;
@@ -221,9 +222,11 @@ button.medal { color: #e3cc93; }
 /* Под курсором чуть светлее. Увеличение делает growLabel в app.js; transform и filter
    здесь не анимируем, иначе мигают соседние подписи. */
 .map-label.hot text { fill: #fffaf0; stroke: #3d2a12; }
-.labels.no-regions .region, .labels.no-towns .town, .labels.no-landmarks .landmark { display: none; }
+.map-label { transition: opacity 0.25s, visibility 0.25s; }
+.labels.no-regions .region, .labels.no-towns .town, .labels.no-landmarks .landmark { opacity: 0; visibility: hidden; }
+.compass text { font: 74px "Ruslan Display", serif; fill: #cdbd86; text-anchor: middle; dominant-baseline: central; }
 @media (prefers-reduced-motion: reduce) {
-  .map-label text { transition: none; }
+  .map-label, .map-label text { transition: none; }
 }
 
 /* ---------- Подсказка при наведении ---------- */
@@ -240,6 +243,9 @@ button.medal { color: #e3cc93; }
   font-family: var(--serif);
 }
 .leaflet-tooltip.map-tip::before { display: none; }
+/* Сам блок подсказки двигает Leaflet, поэтому вырастает карточка внутри него. */
+.leaflet-tooltip.map-tip.grow { padding: 0; border: none; background: none; box-shadow: none; transition: opacity 0.12s; }
+.tip-card { padding: 8px 12px; border: 1px solid #a5884f; border-radius: 8px; background: var(--parchment); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
 .tip-type {
   font-size: 11px;
   text-transform: uppercase;
@@ -271,6 +277,7 @@ button.medal { color: #e3cc93; }
   background: url(../assets/table/sign-ink.webp) center / contain no-repeat;
   opacity: 0.38;
 }
+#panel[hidden].closing { display: block; pointer-events: none; }
 #panel-close { position: absolute; top: 6px; right: 6px; color: var(--ink-soft); }
 #panel-close:hover { color: var(--ink); }
 #panel .p-type {
@@ -501,7 +508,10 @@ button.medal { color: #e3cc93; }
 .mark-faction .mark-in { --w: calc(var(--mark) * 0.5); transform: translate(-11%, -96%); transform-origin: 11% 96%; }
 .mark-faction.big .mark-in { --w: calc(var(--mark) * 0.68); }
 .mark-danger .mark-in { --w: calc(var(--mark) * 0.62 * var(--n)); }
-.mark-rumor .mark-in, .mark-quest .mark-in { --w: calc(var(--mark) * 0.95); }
+.mark-rumor .mark-in, .mark-quest .mark-in { --w: calc(var(--mark) * 0.95 * var(--z, 1)); }
+.mark svg { transform-origin: 50% 100%; }
+.mark-danger svg { transform-origin: 50% 50%; }
+.mark-faction svg { transform-origin: 11% 96%; }
 .mark.secret svg { opacity: 0.62; }
 .mark span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 8px; background: rgba(22, 17, 12, 0.85); color: var(--ui-text); font: 12px/16px Philosopher, var(--serif); }
 .mark.leaflet-interactive:hover .mark-in, .mark.hot .mark-in { filter: brightness(1.2) drop-shadow(0 0 6px rgba(255, 230, 160, 0.9)); }
@@ -533,3 +543,12 @@ canvas.mist { animation: mist 5s ease-in-out infinite; }
   #controls-body { max-height: calc(100vh - 76px); padding: 0 0 8px 170px; overflow-y: auto; scrollbar-width: none; }
   #controls-body .medal { flex: none; }
 }
+
+/* Окна мастера и вход появляются плавно: анимация запускается сама, когда окно показывают. */
+#editor:not([hidden]), #path-panel:not([hidden]) { animation: box-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#code-dialog[open] { animation: dialog-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes box-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+#editor input[type=range] { width: 100%; accent-color: var(--gold-bright); }
+@media (max-width: 700px) { @keyframes box-in { from { opacity: 0; transform: translateY(40px); } } }
+@media (prefers-reduced-motion: reduce) { #editor:not([hidden]), #path-panel:not([hidden]), #code-dialog[open] { animation: none; } }

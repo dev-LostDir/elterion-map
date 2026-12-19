@@ -32,6 +32,8 @@
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {} }
 
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
   // ---------- Карта ----------
   var bounds = L.latLngBounds(toLL(0, H), toLL(W, 0));
   var map = L.map('map', {
@@ -155,6 +157,31 @@
   }
   var labelSvg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'labels' });
   L.svgOverlay(labelSvg, bounds, { pane: 'labels', interactive: false }).addTo(map);
+  // Стороны света вокруг знака полумесяца.
+  var compass = svgEl('svg', { viewBox: '3340 2300 756 772', 'class': 'compass', 'aria-hidden': 'true' });
+  [['С', 3720, 2396], ['Ю', 3720, 2990], ['З', 3438, 2680], ['В', 4006, 2680]].forEach(function (p) {
+    svgEl('text', { x: p[1], y: p[2] }, compass).textContent = p[0];
+  });
+  L.svgOverlay(compass, box(3340, 2300, 4096, 3072), { pane: 'props', interactive: false }).addTo(map);
+
+  // ---------- Плавное появление ----------
+  // Если в системе отключены анимации, всё появляется сразу.
+  var SPRING = 'cubic-bezier(.3,1.5,.5,1)';
+  function play(el, frames, ms, delay, ease) {
+    if (calm.matches || !el || !el.animate) return null;
+    return el.animate(frames, { duration: ms, delay: delay || 0, easing: ease || 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+  }
+  // Прячем сразу, но доигрываем уход: класс closing держит уже закрытое на экране.
+  function playOut(box, parts, frames, ms) {
+    var last = parts.map(function (el) { return play(el, frames, ms, 0, 'ease-in'); }).pop();
+    if (!last) return;
+    box.classList.add('closing');
+    last.onfinish = last.oncancel = function () { box.classList.remove('closing'); };
+  }
+  function stopOut(box, parts) {
+    if (box.classList.contains('closing')) parts.forEach(function (el) { el.getAnimations().forEach(function (a) { a.cancel(); }); });
+    box.classList.remove('closing');
+  }
   var measure = document.createElement('canvas').getContext('2d');
 
   // Плавная кривая через точки линии (сплайн Катмулла — Рома).
@@ -236,7 +263,6 @@
   // Увеличение идёт через атрибут transform, а не через CSS: при CSS-анимации браузер
   // выносит подпись в отдельный слой вместе с соседними, и те мигают.
   var GROW = 0.06, GROW_MS = 200;
-  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   function growLabel(l, target) {
     if (l.target === target) return;
     l.target = target;
@@ -259,17 +285,18 @@
   }
 
   // ---------- Подсказка ----------
-  var tip = L.tooltip({ className: 'map-tip', opacity: 1, direction: 'top', offset: [0, -4] });
+  var tip = L.tooltip({ className: 'map-tip grow', opacity: 1, direction: 'top', offset: [0, -4] });
 
   function typeOf(o) { return o.layer ? App.layerType(o) : o.type || ''; }
   function tipHtml(o) {
-    return '<div class="tip-type">' + esc(typeOf(o)) +
+    return '<div class="tip-card"><div class="tip-type">' + esc(typeOf(o)) +
       (o.hidden ? ' <span class="badge hidden-badge">скрыто</span>' : '') + '</div>' +
       '<div class="tip-name">' + esc(o.name) + '</div>' +
       (o.summary ? '<div class="tip-sum">' + esc(o.summary) + '</div>' : '') +
-      '<div class="tip-hint">Нажми, чтобы узнать больше</div>';
+      '<div class="tip-hint">Нажми, чтобы узнать больше</div></div>';
   }
   // Над надписью, а если сверху нет места, то под ней: само название не перекрываем.
+  var lastTip = { o: null, t: 0 };
   function showTip(o, mouse, mark) {
     if (!mark) {
       var lab = labels.get(o), b = boxOf(labelBand(lab, lab.size * 0.15)), mid = (b.x0 + b.x1) / 2;
@@ -292,10 +319,17 @@
     tip.options.direction = dir;
     tip.options.offset = L.point(dir === 'auto' ? 14 : 0, dir === 'top' ? -4 : dir === 'bottom' ? 4 : 0);
     tip.setLatLng(at);
+    // Сводка вырастает из названия. С зоны на её же череп она переходит без повтора.
+    if (lastTip.o === o && performance.now() - lastTip.t < 150) return;
+    var card = tip.getElement().querySelector('.tip-card');
+    card.style.transformOrigin = dir === 'auto' ? '50% 50%'
+      : (card.offsetWidth / 2 + map.latLngToContainerPoint(top).x - map.latLngToContainerPoint(at).x) + 'px ' + (dir === 'top' ? '100%' : '0');
+    play(card, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: 'none' }], 340, 0, SPRING);
   }
   function setHovered(o, mouse, mark, only) {
     var prev = hovered;
     if (only && prev !== only) return;
+    if (prev) lastTip = { o: prev, t: performance.now() };
     hovered = o;
     refreshHot(prev);
     refreshHot(o);
@@ -381,7 +415,8 @@
     return '<ul>' + items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
   }
 
-  function openPanel(o) {
+  function away() { return window.innerWidth > 700 ? 'translateX(60px)' : 'translateY(60px)'; } // на телефоне лист внизу
+  function openPanel(o, quiet) {
     var html = '';
     html += '<div class="p-type">' + esc(typeOf(o)) +
       (o.draft ? '<span class="badge" title="Описание черновое, его стоит переписать">черновик</span>' : '') +
@@ -405,10 +440,18 @@
       }
     }
     panelContent.innerHTML = html;
+    stopOut(panel, [panel]);
+    var was = !panel.hidden;
     panel.hidden = false;
     panel.scrollTop = 0;
+    if (quiet) return;
+    if (!was) play(panel, [{ opacity: 0, transform: away() }, { opacity: 1, transform: 'none' }], 380);
+    Array.from(panelContent.children).forEach(function (el, i) {
+      play(el, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 320, (was ? 0 : 140) + Math.min(i, 9) * 50);
+    });
   }
   function closePanel() {
+    if (!panel.hidden) playOut(panel, [panel], [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: away() }], 190);
     panel.hidden = true;
     clearSelection();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -498,6 +541,13 @@
 
   // ---------- Настройки слоёв ----------
   var controls = document.getElementById('controls');
+  function medals() { return Array.from(document.getElementById('controls-body').children).filter(function (el) { return !el.hidden; }); }
+  function medalsIn(list) {
+    if (controls.classList.contains('collapsed')) return;
+    list.forEach(function (el, i) {
+      play(el, [{ opacity: 0, transform: 'translateY(-16px) scale(.7)' }, { opacity: 1, transform: 'none' }], 260, i * 45);
+    });
+  }
   function bindOpt(id, key, after) {
     var el = document.getElementById(id);
     el.checked = !!settings[key];
@@ -525,13 +575,15 @@
   function refreshPanel() {
     if (panel.hidden) return;
     var top = panel.scrollTop;
-    openPanel(selected);
+    openPanel(selected, true);
     panel.scrollTop = top;
   }
   // Кнопки мастера видны только после входа.
   function setMaster(v) {
     App.master = v;
+    var fresh = Array.from(document.querySelectorAll('[data-master]')).filter(function (el) { return el.hidden && v; });
     document.querySelectorAll('[data-master]').forEach(function (el) { el.hidden = !v; });
+    medalsIn(fresh);
     redraw();
   }
   function showMaster() {
@@ -559,9 +611,14 @@
   try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
   if (!saved && window.innerWidth <= 700) settings.collapsed = true; // на телефоне меню сначала свёрнуто
   if (settings.collapsed) controls.classList.add('collapsed');
+  medalsIn(medals());
   document.getElementById('controls-toggle').addEventListener('click', function () {
     settings.collapsed = !controls.classList.contains('collapsed');
+    var all = medals();
+    stopOut(controls, all);
+    if (settings.collapsed) playOut(controls, all, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(.8)' }], 150);
     controls.classList.toggle('collapsed', settings.collapsed);
+    if (!settings.collapsed) medalsIn(all);
     saveSettings();
   });
 
@@ -586,7 +643,7 @@
     labelBand: labelBand, hasLabel: hasLabel,
     setInteractive: function (v) { interactive = v; render(); },
     setEditMode: function (v) { editMode = v; interactive = true; render(); },
-    pointInPoly: pointInPoly, setHovered: setHovered, showLayer: showLayer, settings: settings,
+    play: play, SPRING: SPRING, calm: calm, pointInPoly: pointInPoly, setHovered: setHovered, showLayer: showLayer, settings: settings,
     draftId: null, // этот объект сейчас открыт в редакторе, слой его не рисует
     onObjectClick: null,
     get selected() { return selected; }, get editMode() { return editMode; }, get interactive() { return interactive; }

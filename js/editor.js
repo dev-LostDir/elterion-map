@@ -23,8 +23,8 @@
     region: REGION_KEYS, place: PLACE_KEYS,
     faction: ['id', 'name', 'color', 'sign', 'flags', 'summary', 'description', 'hidden', 'points'],
     danger: ['id', 'name', 'level', 'at', 'summary', 'description', 'hidden', 'points'],
-    rumor: ['id', 'name', 'x', 'y', 'summary', 'description', 'hidden'],
-    quest: ['id', 'name', 'status', 'x', 'y', 'summary', 'description', 'hidden']
+    rumor: ['id', 'name', 'x', 'y', 'size', 'summary', 'description', 'hidden'],
+    quest: ['id', 'name', 'status', 'x', 'y', 'size', 'summary', 'description', 'hidden']
   };
   // Новые записи слоёв сначала видит только мастер, чтобы ничего не раскрыть случайно.
   var LAYERS = {
@@ -312,6 +312,7 @@
       o.hidden = val('ed-who') === 'master';
       if (draft.kind === 'danger') o.level = +val('ed-level') || 1;
       if (draft.kind === 'quest') o.status = val('ed-status');
+      if (!draft.area) o.size = +val('ed-size') || 100;
     } else {
       o.draft = document.getElementById('ed-draft').checked;
       o.hidden = document.getElementById('ed-hidden').checked;
@@ -511,6 +512,7 @@
     h += '<label>Название</label><input type="text" id="ed-name" value="' + esc(o.name) + '">';
     if (k === 'danger') h += '<label>Насколько опасно</label><select id="ed-level">' + options([[1, '1 череп'], [2, '2 черепа'], [3, '3 черепа'], [4, 'Череп со звездой: особо опасная зона']], o.level || 1) + '</select>';
     if (k === 'quest') h += '<label>Состояние</label><select id="ed-status">' + options(Object.keys(App.questStatus).map(function (s) { return [s, App.questStatus[s][0]]; }), o.status || 'new') + '</select>';
+    if (!draft.area) h += '<label>Размер записки: <output id="ed-size-now">' + (o.size || 100) + '%</output></label><input type="range" id="ed-size" min="50" max="250" step="10" value="' + (+o.size || 100) + '">';
     h += '<label>Кто видит</label><select id="ed-who">' + options([['master', 'Только мастер'], ['all', 'Все игроки']], o.hidden ? 'master' : 'all') + '</select>';
     if (k === 'faction') {
       h += '<label>Цвет</label><input type="color" id="ed-color" value="' + esc(o.color || '#d8a52a') + '"><label>Знак на знамени</label><div class="signs">' +
@@ -529,6 +531,7 @@
     if (!draft) return;
     if (e.target.id === 'ed-lsize') { draft.obj.label.size = Math.max(10, +e.target.value || 40); redrawDraft(); return; }
     if (e.target.id === 'ed-radius' && draft.kind === 'place') { draft.obj.radius = +e.target.value || 40; redrawDraft(); }
+    if (e.target.id === 'ed-size') { draft.obj.size = +e.target.value; document.getElementById('ed-size-now').textContent = e.target.value + '%'; redrawDraft(); }
     if (e.target.id === 'ed-level') { draft.obj.level = +e.target.value; redrawDraft(); }
     if (e.target.id === 'ed-status') {
       draft.obj.status = e.target.value; redrawDraft();
