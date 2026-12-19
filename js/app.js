@@ -10,6 +10,7 @@
   }
   DATA.regions = DATA.regions || [];
   DATA.places = DATA.places || [];
+  DATA.layers = []; // фракции, опасные зоны, слухи и задания: рисует layers.js
 
   var W = DATA.image.width, H = DATA.image.height;
   var STORE_KEY = 'elterion-map-settings';
@@ -26,7 +27,8 @@
   function norm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е'); }
 
   // ---------- Настройки ----------
-  var settings = { regions: true, towns: true, landmarks: true, master: false, collapsed: false };
+  var settings = { regions: true, towns: true, landmarks: true, master: false, collapsed: false,
+    faction: false, danger: false, rumor: false, quest: false };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {} }
 
@@ -112,7 +114,7 @@
   }
 
   function findById(id) {
-    var all = DATA.regions.concat(DATA.places);
+    var all = DATA.regions.concat(DATA.places, DATA.layers);
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
   }
@@ -259,17 +261,21 @@
   // ---------- Подсказка ----------
   var tip = L.tooltip({ className: 'map-tip', opacity: 1, direction: 'top', offset: [0, -4] });
 
+  function typeOf(o) { return o.layer ? App.layerType(o) : o.type || ''; }
   function tipHtml(o) {
-    return '<div class="tip-type">' + esc(o.type || '') +
+    return '<div class="tip-type">' + esc(typeOf(o)) +
       (o.hidden ? ' <span class="badge hidden-badge">скрыто</span>' : '') + '</div>' +
       '<div class="tip-name">' + esc(o.name) + '</div>' +
       (o.summary ? '<div class="tip-sum">' + esc(o.summary) + '</div>' : '') +
       '<div class="tip-hint">Нажми, чтобы узнать больше</div>';
   }
   // Над надписью, а если сверху нет места, то под ней: само название не перекрываем.
-  function showTip(o, mouse) {
-    var lab = labels.get(o), b = boxOf(labelBand(lab, lab.size * 0.15)), mid = (b.x0 + b.x1) / 2;
-    var top = toLL(mid, b.y0), bottom = toLL(mid, b.y1), dir = 'top', at = top;
+  function showTip(o, mouse, mark) {
+    if (!mark) {
+      var lab = labels.get(o), b = boxOf(labelBand(lab, lab.size * 0.15)), mid = (b.x0 + b.x1) / 2;
+      mark = { top: toLL(mid, b.y0), bottom: toLL(mid, b.y1) };
+    }
+    var top = mark.top, bottom = mark.bottom, dir = 'top', at = top;
     map.removeLayer(tip);
     tip.setContent(tipHtml(o)).setLatLng(at).addTo(map);
     var need = tip.getElement().offsetHeight + 12;
@@ -277,6 +283,7 @@
       dir = 'bottom'; at = bottom;
       if (map.latLngToContainerPoint(bottom).y + need > map.getSize().y) { dir = 'auto'; at = mouse; }
     }
+    if (!map.getBounds().contains(at)) { dir = 'auto'; at = mouse; } // значок большой зоны может быть за краем экрана
     if (dir !== 'auto') { // не даём подсказке уйти за левый или правый край
       var c = map.latLngToContainerPoint(at), half = tip.getElement().offsetWidth / 2 + 8;
       c.x = Math.max(half, Math.min(map.getSize().x - half, c.x));
@@ -286,13 +293,17 @@
     tip.options.offset = L.point(dir === 'auto' ? 14 : 0, dir === 'top' ? -4 : dir === 'bottom' ? 4 : 0);
     tip.setLatLng(at);
   }
-  function setHovered(o, mouse) {
+  function setHovered(o, mouse, mark, only) {
     var prev = hovered;
+    if (only && prev !== only) return;
     hovered = o;
     refreshHot(prev);
     refreshHot(o);
-    if (o) showTip(o, mouse); else map.removeLayer(tip);
+    if (o) showTip(o, mouse, mark); else map.removeLayer(tip);
+    focusChanged();
   }
+
+  function focusChanged() { if (App && App.onFocus) App.onFocus(hovered, selected); }
 
   // ---------- Отрисовка ----------
   var selected = null;
@@ -352,6 +363,7 @@
     all.forEach(editMode ? addEditShape : addLabelZone);
     refreshHot(selected);
     applyLayerVisibility();
+    if (App.onRender) App.onRender();
   }
 
   function applyLayerVisibility() {
@@ -371,11 +383,11 @@
 
   function openPanel(o) {
     var html = '';
-    html += '<div class="p-type">' + esc(o.type || '') +
+    html += '<div class="p-type">' + esc(typeOf(o)) +
       (o.draft ? '<span class="badge" title="Описание черновое, его стоит переписать">черновик</span>' : '') +
       (o.hidden ? '<span class="badge hidden-badge">скрыто от игроков</span>' : '') + '</div>';
     html += '<h2>' + esc(o.name) + '</h2>';
-    if (!isRegion(o)) {
+    if (!isRegion(o) && o.x !== undefined) {
       var r = regionOf(o);
       if (r && isVisible(r)) html += '<div class="p-region">Регион: <a data-go="' + esc(r.id) + '">' + esc(r.name) + '</a></div>';
     }
@@ -411,19 +423,24 @@
     var prev = selected;
     selected = null;
     refreshHot(prev);
+    focusChanged();
   }
 
   function select(o, fly) {
     clearSelection();
     selected = o;
     refreshHot(o);
+    if (o.layer && !settings[o.layer]) showLayer(o.layer);
+    focusChanged();
     if (fly) focusOn(o);
     openPanel(o);
     try { history.replaceState(null, '', '#' + encodeURIComponent(o.id)); } catch (e) {}
   }
 
   function focusOn(o) {
-    if (isRegion(o)) {
+    if (o.layer) {
+      map.flyToBounds(App.layerBounds(o), { padding: [60, 60], maxZoom: Math.max(map.getZoom(), -0.5), duration: 0.8 });
+    } else if (isRegion(o)) {
       var b = L.latLngBounds(o.points.map(function (p) { return toLL(p[0], p[1]); }));
       map.flyToBounds(b, { padding: [60, 60], maxZoom: 0, duration: 0.8 });
     } else {
@@ -439,7 +456,7 @@
   function runSearch() {
     var q = norm(search.value.trim());
     if (!q) { results.hidden = true; return; }
-    var all = DATA.regions.concat(DATA.places).filter(isVisible);
+    var all = DATA.regions.concat(DATA.places, DATA.layers).filter(isVisible);
     found = all.filter(function (o) { return norm(o.name).indexOf(q) !== -1; })
       .sort(function (a, b) { return norm(a.name).indexOf(q) - norm(b.name).indexOf(q); })
       .slice(0, 12);
@@ -452,7 +469,7 @@
     } else {
       results.innerHTML = found.map(function (o, i) {
         return '<li data-i="' + i + '" class="' + (i === active ? 'active' : '') + '"><span>' + esc(o.name) +
-          '</span><small>' + esc(o.type || '') + '</small></li>';
+          '</span><small>' + esc(typeOf(o)) + '</small></li>';
       }).join('');
     }
     results.hidden = false;
@@ -489,6 +506,17 @@
   bindOpt('opt-regions', 'regions', applyLayerVisibility);
   bindOpt('opt-towns', 'towns', applyLayerVisibility);
   bindOpt('opt-landmarks', 'landmarks', applyLayerVisibility);
+  ['faction', 'danger', 'rumor', 'quest'].forEach(function (k) {
+    bindOpt('opt-' + k, k, function () {
+      if (selected && selected.layer === k && !settings[k]) closePanel();
+      App.onToggle(k);
+    });
+  });
+  function showLayer(k) {
+    settings[k] = document.getElementById('opt-' + k).checked = true;
+    saveSettings();
+    if (App.onRender) App.onRender();
+  }
   bindOpt('opt-master', 'master', redraw);
   function redraw() {
     render();
@@ -511,11 +539,12 @@
     saveSettings();
   }
   // Свежие данные из базы: меняем содержимое, а открытое место и положение карты оставляем.
-  function replaceData(regions, places) {
-    if (JSON.stringify([regions, places]) === JSON.stringify([DATA.regions, DATA.places])) return;
+  function replaceData(regions, places, layers) {
+    if (JSON.stringify([regions, places, layers]) === JSON.stringify([DATA.regions, DATA.places, DATA.layers])) return;
     var id = selected && selected.id;
     DATA.regions = regions;
     DATA.places = places;
+    DATA.layers = layers;
     if (id) { selected = findById(id); if (!selected) closePanel(); }
     redraw();
   }
@@ -557,8 +586,10 @@
     labelBand: labelBand, hasLabel: hasLabel,
     setInteractive: function (v) { interactive = v; render(); },
     setEditMode: function (v) { editMode = v; interactive = true; render(); },
+    pointInPoly: pointInPoly, setHovered: setHovered, showLayer: showLayer, settings: settings,
+    draftId: null, // этот объект сейчас открыт в редакторе, слой его не рисует
     onObjectClick: null,
-    get selected() { return selected; }
+    get selected() { return selected; }, get editMode() { return editMode; }, get interactive() { return interactive; }
   };
 
   render();

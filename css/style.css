@@ -492,3 +492,44 @@ button.medal { color: #e3cc93; }
 #path-panel input[type=number], #path-panel select { width: 100%; margin-top: 2px; padding: 5px 7px; border: 1px solid #6d5c47; border-radius: 5px; background: #f7efdc; color: var(--ink); font: 14px var(--serif); }
 #path-panel .nums { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 @media (max-width: 700px) { #path-panel { top: auto; bottom: 12px; max-height: 42vh; } }
+
+/* ---------- Слои: фракции, опасности, слухи, задания ---------- */
+.mark { width: 0; height: 0; }
+.mark-in { position: absolute; width: var(--w); transform: translate(-50%, -50%); transition: width 0.25s, filter 0.15s; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+.mark svg { display: block; width: 100%; height: auto; }
+.mark .ln, .sign .ln { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; }
+.mark-faction .mark-in { --w: calc(var(--mark) * 0.5); transform: translate(-11%, -96%); transform-origin: 11% 96%; }
+.mark-faction.big .mark-in { --w: calc(var(--mark) * 0.68); }
+.mark-danger .mark-in { --w: calc(var(--mark) * 0.62 * var(--n)); }
+.mark-rumor .mark-in, .mark-quest .mark-in { --w: calc(var(--mark) * 0.95); }
+.mark.secret svg { opacity: 0.62; }
+.mark span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 8px; background: rgba(22, 17, 12, 0.85); color: var(--ui-text); font: 12px/16px Philosopher, var(--serif); }
+.mark.leaflet-interactive:hover .mark-in, .mark.hot .mark-in { filter: brightness(1.2) drop-shadow(0 0 6px rgba(255, 230, 160, 0.9)); }
+.mark:focus-visible .mark-in { outline: 2px solid #fff; outline-offset: 3px; }
+.lands g[data-id] { animation: land-in 0.25s ease-out; }
+@keyframes land-in { from { opacity: 0; } }
+canvas.mist { animation: mist 5s ease-in-out infinite; }
+@keyframes mist { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { canvas.mist, .lands g[data-id] { animation: none; } .mark-in { transition: none; } }
+
+#editor .signs { display: flex; flex-wrap: wrap; gap: 5px; }
+#editor .sign { width: 38px; height: 38px; padding: 5px; border: 1px solid #6d5c47; border-radius: 6px; background: #3a2d22; color: var(--ui-muted); cursor: pointer; }
+#editor .sign svg { display: block; width: 100%; height: 100%; }
+#editor .sign.active { border-color: var(--gold-bright); color: #ffe6a3; background: #54401f; }
+#editor .entry { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 3px 0; padding: 5px 9px; border: 1px solid #6d5c47; border-radius: 5px; background: none; color: var(--ui-text); font: 14px var(--serif); text-align: left; cursor: pointer; }
+#editor .entry:hover { border-color: var(--gold-bright); }
+#editor .entry small { color: var(--ui-muted); white-space: nowrap; }
+
+/* Кнопок в меню стало больше: на невысоком экране они мельче, на совсем низком меню листается. */
+@media (max-height: 800px) {
+  #controls-body { gap: 6px; }
+  #controls-body .medal { width: 40px; height: 40px; margin-left: auto; margin-right: 4px; }
+  #controls-body .medal svg { width: 20px; height: 20px; }
+}
+@media (max-height: 640px) {
+  #controls { pointer-events: none; }
+  #controls .medal { pointer-events: auto; }
+  #controls-toggle { margin-left: auto; }
+  #controls-body { max-height: calc(100vh - 76px); padding: 0 0 8px 170px; overflow-y: auto; scrollbar-width: none; }
+  #controls-body .medal { flex: none; }
+}

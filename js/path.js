@@ -352,6 +352,7 @@
   var lastDrag = 0;
   function click(latlng, obj) {
     if (Date.now() - lastDrag < 300) return;
+    if (obj && obj.layer && obj.x === undefined) obj = null; // знамя или опасная зона: берём саму точку под курсором
     var p = App.fromLL(latlng), px = unitsPerPx();
     if (mode === 'where') {
       var hit = nearLine(p);

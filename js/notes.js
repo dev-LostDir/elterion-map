@@ -34,19 +34,21 @@
 
   // ---------- Загрузка ----------
   function unpack(rows) {
-    var out = { regions: [], places: [] };
+    var out = { regions: [], places: [], layers: [] };
     rows.forEach(function (r) {
       var o = Object.assign({ id: r.id }, r.data);
       if (r.hidden) o.hidden = true;
       if (r.kind === 'region') { if (o.points && o.points.length > 2) out.regions.push(o); }
       else if (r.kind === 'place') out.places.push(o);
+      else if (r.kind === 'faction' || r.kind === 'danger') { if (o.points && o.points.length > 2) { o.layer = r.kind; out.layers.push(o); } }
+      else if (r.kind === 'rumor' || r.kind === 'quest') { o.layer = r.kind; out.layers.push(o); }
     });
     return out;
   }
   function busy() { return !!(App.busy && App.busy()) || !!(Path && Path.busy()); }
   function show(rows) {
     var d = unpack(rows);
-    if (d.regions.length + d.places.length) App.replaceData(d.regions, d.places); // пустой ответ карту не стирает
+    if (d.regions.length + d.places.length) App.replaceData(d.regions, d.places, d.layers); // пустой ответ карту не стирает
     if (Path) Path.load(rows.filter(function (r) { return r.id === 'party'; })[0], master && master.secrets.party);
   }
 

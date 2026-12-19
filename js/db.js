@@ -79,7 +79,7 @@
     version: function () { return rpc('map_version'); },
     isMaster: function () { return rpc('is_master'); },
     openCode: function (code) { return call('/rest/v1/rpc/open_code', { method: 'POST', body: { p_code: code } }); },
-    objects: function () { return rows('objects?select=id,kind,hidden,data&kind=in.(region,place,party)&order=sort,id'); },
+    objects: function () { return rows('objects?select=id,kind,hidden,data&kind=in.(region,place,party,faction,danger,rumor,quest)&order=sort,id'); },
     masterData: async function () {
       var r = await Promise.all([rows('players?select=id,name&order=sort,id'), rows('secrets?select=object_id,body'), rows('notes?select=player_id,object_id,body')]);
       var out = { players: r[0], secrets: {}, notes: {} };

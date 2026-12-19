@@ -12,13 +12,27 @@
   var coordsBox = document.getElementById('coords');
 
   var active = false;
-  var draft = null;          // { kind: 'region'|'place', obj, points, x, y, closed, isNew }
+  var draft = null;          // { kind: вид записи, area: рисуется контуром, layer: запись слоя, obj, points, x, y, closed, isNew }
   var draftLayers = L.layerGroup().addTo(map);
   var saving = false;
   var freshCode = null;      // только что созданный код игрока: { name, code }
 
   var REGION_KEYS = ['id', 'name', 'type', 'color', 'label', 'summary', 'description', 'details', 'hooks', 'draft', 'hidden', 'points'];
   var PLACE_KEYS = ['id', 'name', 'type', 'kind', 'x', 'y', 'radius', 'label', 'region', 'summary', 'description', 'details', 'hooks', 'draft', 'hidden'];
+  var KEYS = {
+    region: REGION_KEYS, place: PLACE_KEYS,
+    faction: ['id', 'name', 'color', 'sign', 'flags', 'summary', 'description', 'hidden', 'points'],
+    danger: ['id', 'name', 'level', 'at', 'summary', 'description', 'hidden', 'points'],
+    rumor: ['id', 'name', 'x', 'y', 'summary', 'description', 'hidden'],
+    quest: ['id', 'name', 'status', 'x', 'y', 'summary', 'description', 'hidden']
+  };
+  // Новые записи слоёв сначала видит только мастер, чтобы ничего не раскрыть случайно.
+  var LAYERS = {
+    faction: { add: '+ Фракция', fresh: 'Новая фракция', area: true, obj: { color: '#d8a52a', sign: 'sun', flags: [] } },
+    danger: { add: '+ Опасная зона', fresh: 'Новая опасная зона', area: true, obj: { level: 1 } },
+    rumor: { add: '+ Слух', fresh: 'Новый слух', obj: {} },
+    quest: { add: '+ Задание', fresh: 'Новое задание', obj: { status: 'new' } }
+  };
 
   function updateBadge() {
     toggleBtn.querySelector('.name').textContent = active ? 'Закрыть редактор' : 'Редактор';
@@ -91,10 +105,14 @@
   // ---------- Черновик объекта ----------
   function startNew(kind) {
     cancelDraft();
-    draft = kind === 'region'
-      ? { kind: 'region', isNew: true, closed: false, points: [], obj: { name: '', type: 'Регион', color: '#f2cf6b', summary: '', description: '', details: [], hooks: [], draft: true }, secret: '', notes: {} }
+    var lay = LAYERS[kind];
+    draft = lay
+      ? { kind: kind, layer: true, area: !!lay.area, isNew: true, closed: false, placed: false, points: [], x: 0, y: 0, secret: '', notes: {},
+          obj: Object.assign({ layer: kind, name: '', summary: '', description: '', hidden: true }, JSON.parse(JSON.stringify(lay.obj))) }
+      : kind === 'region'
+      ? { kind: 'region', area: true, isNew: true, closed: false, points: [], obj: { name: '', type: 'Регион', color: '#f2cf6b', summary: '', description: '', details: [], hooks: [], draft: true }, secret: '', notes: {} }
       : { kind: 'place', isNew: true, placed: false, x: 0, y: 0, obj: { name: '', type: 'Город', kind: 'town', radius: 45, summary: '', description: '', details: [], hooks: [], draft: true }, secret: '', notes: {} };
-    Notes.players().forEach(function (p) { draft.notes[p.id] = ''; });
+    if (!lay) Notes.players().forEach(function (p) { draft.notes[p.id] = ''; });
     draft.was = stateOf(draft);
     App.setInteractive(false);
     map.getContainer().classList.add('drawing');
@@ -104,14 +122,15 @@
 
   function edit(obj) {
     cancelDraft();
-    if (App.isRegion(obj)) {
-      draft = { kind: 'region', isNew: false, closed: true, points: obj.points.map(function (p) { return p.slice(); }), obj: JSON.parse(JSON.stringify(obj)), ref: obj };
+    if (App.isRegion(obj) || (obj.layer && obj.points)) {
+      draft = { kind: obj.layer || 'region', layer: !!obj.layer, area: true, isNew: false, closed: true, points: obj.points.map(function (p) { return p.slice(); }), obj: JSON.parse(JSON.stringify(obj)), ref: obj };
     } else {
-      draft = { kind: 'place', isNew: false, placed: true, x: obj.x, y: obj.y, obj: JSON.parse(JSON.stringify(obj)), ref: obj };
+      draft = { kind: obj.layer || 'place', layer: !!obj.layer, isNew: false, placed: true, x: obj.x, y: obj.y, obj: JSON.parse(JSON.stringify(obj)), ref: obj };
     }
     draft.secret = Notes.secret(obj.id);
     draft.notes = {};
-    Notes.players().forEach(function (p) { draft.notes[p.id] = Notes.get(p.id, obj.id); });
+    if (!draft.layer) Notes.players().forEach(function (p) { draft.notes[p.id] = Notes.get(p.id, obj.id); });
+    App.draftId = obj.id;
     App.setInteractive(false);
     map.getContainer().classList.add('drawing');
     redrawDraft();
@@ -122,6 +141,7 @@
 
   function cancelDraft() {
     draft = null;
+    App.draftId = null;
     draftLayers.clearLayers();
     map.getContainer().classList.remove('drawing');
     if (active) App.setInteractive(true);
@@ -132,7 +152,9 @@
     var p = App.fromLL(e.latlng);
     if (draft.labelMode) {
       draft.obj.label.line.push(p);
-    } else if (draft.kind === 'place') {
+    } else if (draft.flagMode) {
+      draft.obj.flags.push(p);
+    } else if (!draft.area) {
       draft.x = p[0]; draft.y = p[1]; draft.placed = true;
     } else if (!draft.closed) {
       draft.points.push(p);
@@ -185,13 +207,49 @@
     });
   }
 
+  // ---------- Знамёна фракции ----------
+  function startFlags() {
+    readForm();
+    draft.obj.flags = draft.obj.flags || [];
+    draft.flagsBefore = draft.obj.flags.slice();
+    draft.flagMode = true;
+    redrawDraft(); renderPanel();
+  }
+  function endFlags(keep) {
+    if (!keep) draft.obj.flags = draft.flagsBefore;
+    draft.flagMode = false;
+    redrawDraft(); renderPanel();
+  }
+  function drawFlags() {
+    var o = draft.obj, auto = !o.flags || !o.flags.length;
+    (auto ? [App.layerCenter(draft.points)] : o.flags).forEach(function (p, i) {
+      var m = L.marker(App.toLL(p[0], p[1]), { draggable: true, pane: 'editor', keyboard: false, icon: App.layerIcon(Object.assign({}, o, { hidden: false }), i === 0) });
+      m.on('dragend', function (ev) {
+        var at = App.fromLL(ev.target.getLatLng());
+        if (auto) o.flags = [at]; else o.flags[i] = at;
+        redrawDraft(); renderPanel();
+      });
+      m.on('contextmenu', function (ev) { L.DomEvent.stop(ev); if (!auto) { o.flags.splice(i, 1); redrawDraft(); renderPanel(); } });
+      m.on('click', function (ev) { L.DomEvent.stop(ev); });
+      m.addTo(draftLayers);
+    });
+  }
+  function drawSkulls() {
+    var c = draft.obj.at || App.layerCenter(draft.points);
+    var m = L.marker(App.toLL(c[0], c[1]), { pane: 'editor', draggable: true, keyboard: false, icon: App.layerIcon(Object.assign({}, draft.obj, { hidden: false })) });
+    m.on('dragend', function (ev) { draft.obj.at = App.fromLL(ev.target.getLatLng()); redrawDraft(); renderPanel(); });
+    m.on('contextmenu', function (ev) { L.DomEvent.stop(ev); delete draft.obj.at; redrawDraft(); renderPanel(); });
+    m.on('click', function (ev) { L.DomEvent.stop(ev); });
+    m.addTo(draftLayers);
+  }
+
   function redrawDraft() {
     draftLayers.clearLayers();
     if (!draft) return;
     drawLabel();
     if (draft.labelMode) return;
-    var color = draft.obj.color || '#f2cf6b';
-    if (draft.kind === 'region') {
+    var color = draft.obj.color || (draft.kind === 'danger' ? '#e0473a' : '#f2cf6b');
+    if (draft.area) {
       var lls = draft.points.map(function (p) { return App.toLL(p[0], p[1]); });
       if (lls.length > 1) {
         var shape = draft.closed ? L.polygon(lls, { color: color, weight: 2, fillOpacity: 0.2, pane: 'editor', interactive: false })
@@ -216,12 +274,14 @@
           L.DomEvent.stop(ev);
           if (i === 0 && !draft.closed && draft.points.length >= 3) finishContour();
         });
-        m.addTo(draftLayers);
+        if (!draft.flagMode) m.addTo(draftLayers);
       });
+      if (draft.closed && draft.kind === 'faction') drawFlags();
+      if (draft.closed && draft.kind === 'danger') drawSkulls();
     } else if (draft.placed) {
       var ll = App.toLL(draft.x, draft.y);
-      L.circle(ll, { radius: +draft.obj.radius || 40, color: '#ff7b5c', weight: 2, fillOpacity: 0.15, pane: 'editor', interactive: false }).addTo(draftLayers);
-      var pm = L.marker(ll, { draggable: true, pane: 'editor', icon: L.divIcon({ className: 'point-icon', iconSize: [18, 18] }) });
+      if (!draft.layer) L.circle(ll, { radius: +draft.obj.radius || 40, color: '#ff7b5c', weight: 2, fillOpacity: 0.15, pane: 'editor', interactive: false }).addTo(draftLayers);
+      var pm = L.marker(ll, { draggable: true, pane: 'editor', icon: draft.layer ? App.layerIcon(Object.assign({}, draft.obj, { hidden: false })) : L.divIcon({ className: 'point-icon', iconSize: [18, 18] }) });
       pm.on('dragend', function (ev) { var p = App.fromLL(ev.target.getLatLng()); draft.x = p[0]; draft.y = p[1]; redrawDraft(); renderPanel(); });
       pm.addTo(draftLayers);
     }
@@ -242,21 +302,25 @@
     function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
     function lines(id) { return val(id).split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
     o.name = val('ed-name').trim();
-    o.type = val('ed-type').trim();
+    if (!draft.layer) o.type = val('ed-type').trim();
     o.summary = val('ed-summary').trim();
     o.description = val('ed-desc').trim();
-    o.details = lines('ed-details');
-    o.hooks = lines('ed-hooks');
+    if (!draft.layer) { o.details = lines('ed-details'); o.hooks = lines('ed-hooks'); }
     draft.secret = val('ed-secret').trim();
     Object.keys(draft.notes).forEach(function (pid) { draft.notes[pid] = val('ed-note-' + pid).trim(); });
-    o.draft = document.getElementById('ed-draft').checked;
-    o.hidden = document.getElementById('ed-hidden').checked;
-    if (draft.kind === 'region') {
-      o.color = val('ed-color');
+    if (draft.layer) {
+      o.hidden = val('ed-who') === 'master';
+      if (draft.kind === 'danger') o.level = +val('ed-level') || 1;
+      if (draft.kind === 'quest') o.status = val('ed-status');
+    } else {
+      o.draft = document.getElementById('ed-draft').checked;
+      o.hidden = document.getElementById('ed-hidden').checked;
+    }
+    if (draft.area) {
+      if (draft.kind !== 'danger') o.color = val('ed-color');
       o.points = draft.points.map(function (p) { return p.slice(); });
     } else {
-      o.kind = val('ed-kind');
-      o.radius = Math.max(5, parseInt(val('ed-radius'), 10) || 40);
+      if (!draft.layer) { o.kind = val('ed-kind'); o.radius = Math.max(5, parseInt(val('ed-radius'), 10) || 40); }
       o.x = draft.x; o.y = draft.y;
     }
     var idField = document.getElementById('ed-id');
@@ -292,14 +356,19 @@
   function saveDraft() {
     var o = readForm();
     if (!o.name) { App.toast('Напиши название'); return; }
-    if (draft.kind === 'region' && draft.points.length < 3) { App.toast('В контуре нужно минимум 3 точки'); return; }
+    if (draft.area && draft.points.length < 3) { App.toast('В контуре нужно минимум 3 точки'); return; }
     var d = draft, id = d.isNew ? '' : d.ref.id;
     if (d.isNew) {
       id = o.id ? o.id.replace(/[^a-z0-9_]+/gi, '_').slice(0, 70) : slug(o.name);
       if (App.findById(id)) id = slug(id);
     }
-    var saved = canon(Object.assign({}, o, { id: id }), d.kind === 'region' ? REGION_KEYS : PLACE_KEYS);
-    send(function () { return DB.save(d.kind, saved, d.secret, d.notes, d.isNew); }, 'Сохранено');
+    var saved = canon(Object.assign({}, o, { id: id }), KEYS[d.kind]);
+    send(async function () {
+      await DB.save(d.kind, saved, d.secret, d.notes, d.isNew);
+      if (!d.layer) return;
+      App.showLayer(d.kind); // чтобы сразу увидеть, что получилось
+      if (saved.hidden) App.showMaster();
+    }, d.layer && saved.hidden ? 'Сохранено. Это видишь только ты' : 'Сохранено');
   }
 
   function deleteCurrent() {
@@ -359,6 +428,12 @@
     if (!draft) {
       h += '<div class="row"><button class="btn" data-act="new-region">+ Регион</button><button class="btn" data-act="new-place">+ Место</button></div>';
       h += '<p class="hint">Или нажми на существующий регион или место, чтобы изменить текст, контур или положение.</p>';
+      h += '<hr><h3>Слои</h3><div class="row">' + Object.keys(LAYERS).map(function (k) { return '<button class="btn" data-act="new-layer" data-id="' + k + '">' + LAYERS[k].add + '</button>'; }).join('') + '</div>';
+      h += Object.keys(LAYERS).map(function (k) {
+        return DATA.layers.filter(function (o) { return o.layer === k; }).map(function (o) {
+          return '<button class="entry" data-act="edit" data-id="' + esc(o.id) + '"><span>' + esc(o.name) + '</span><small>' + esc(App.layerType(o).split(' · ')[0]) + (o.hidden ? ' · скрыто' : '') + '</small></button>';
+        }).join('');
+      }).join('');
       h += '<hr><h3>Игроки</h3>';
       if (freshCode) h += '<div class="notice">Код для ' + esc(freshCode.name) + ': <b>' + esc(freshCode.code) + '</b><br>Ссылка:<br><input type="text" readonly value="' + esc(Notes.site + '#code=' + freshCode.code) + '"><br>Сохрани сейчас: потом код нигде не посмотреть, можно только сделать новый.</div>';
       h += Notes.players().map(function (p) { return '<div class="row player"><span>Заметки для ' + esc(p.name) + '</span><button class="btn secondary" data-act="new-code" data-id="' + esc(p.id) + '">Новый код</button></div>'; }).join('');
@@ -370,17 +445,22 @@
       h += '<div class="row"><button class="btn" data-act="label-done"' + (ll.line.length > 1 ? '' : ' disabled') + '>Готово</button>' +
         '<button class="btn secondary" data-act="label-undo"' + (ll.line.length ? '' : ' disabled') + '>Отменить точку</button>' +
         '<button class="btn secondary" data-act="label-cancel">Отмена</button></div>';
-    } else if (draft.kind === 'region' && !draft.closed) {
-      h += '<p class="hint"><b>Новый регион.</b> Кликай по карте вдоль границы региона. Точку можно перетащить, правый клик удаляет её. Чтобы замкнуть контур, нажми на первую (зелёную) точку или кнопку ниже.</p>';
+    } else if (draft.flagMode) {
+      var fl = draft.obj.flags.length;
+      h += '<p class="hint"><b>Знамёна.</b> Нажимай на карту там, где они должны стоять. Первое будет крупнее, поставь его у столицы. Знамя можно перетащить, правый клик убирает его.</p><p class="hint">Знамён: ' + fl + '</p>';
+      h += '<div class="row"><button class="btn" data-act="flags-done">Готово</button><button class="btn secondary" data-act="flags-undo"' + (fl ? '' : ' disabled') + '>Убрать последнее</button><button class="btn secondary" data-act="flags-cancel">Отмена</button></div>';
+    } else if (draft.area && !draft.closed) {
+      h += '<p class="hint"><b>' + (draft.layer ? LAYERS[draft.kind].fresh : 'Новый регион') + '.</b> Кликай по карте вдоль границы. Точку можно перетащить, правый клик удаляет её. Чтобы замкнуть контур, нажми на первую (зелёную) точку или кнопку ниже.</p>';
       h += '<p class="hint">Точек: ' + draft.points.length + '</p>';
       h += '<div class="row"><button class="btn secondary" data-act="undo"' + (draft.points.length ? '' : ' disabled') + '>Отменить точку</button>' +
         '<button class="btn" data-act="finish"' + (draft.points.length >= 3 ? '' : ' disabled') + '>Замкнуть контур</button>' +
         '<button class="btn secondary" data-act="cancel">Отмена</button></div>';
-    } else if (draft.kind === 'place' && !draft.placed) {
-      h += '<p class="hint"><b>Новое место.</b> Кликни по карте там, где стоит город или ориентир.</p>';
+    } else if (!draft.area && !draft.placed) {
+      h += draft.layer ? '<p class="hint"><b>' + LAYERS[draft.kind].fresh + '.</b> Кликни по карте там, куда приколоть записку.</p>'
+        : '<p class="hint"><b>Новое место.</b> Кликни по карте там, где стоит город или ориентир.</p>';
       h += '<div class="row"><button class="btn secondary" data-act="cancel">Отмена</button></div>';
     } else {
-      h += formHtml();
+      h += draft.layer ? layerForm() : formHtml();
       formOf = draft;
     }
     panel.innerHTML = h;
@@ -421,11 +501,40 @@
     return h;
   }
 
+  function options(list, now) {
+    return list.map(function (v) { return '<option value="' + v[0] + '"' + (String(now) === String(v[0]) ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('');
+  }
+  function layerForm() {
+    var o = draft.obj, k = draft.kind, n = (o.flags || []).length;
+    var h = '<p class="hint"><b>' + (draft.isNew ? LAYERS[k].fresh : 'Правка: ' + esc(o.name)) + '</b></p><p class="hint">' +
+      (draft.area ? 'Перетаскивай точки контура. Клик по карте добавляет точку в ближайший край, правый клик по точке удаляет её.' + (k === 'danger' ? ' Череп тоже можно перетащить, если он закрыл название.' : '') : 'Перетащи записку или нажми на карту, чтобы переставить её.') + '</p>';
+    h += '<label>Название</label><input type="text" id="ed-name" value="' + esc(o.name) + '">';
+    if (k === 'danger') h += '<label>Насколько опасно</label><select id="ed-level">' + options([[1, '1 череп'], [2, '2 черепа'], [3, '3 черепа'], [4, 'Череп со звездой: особо опасная зона']], o.level || 1) + '</select>';
+    if (k === 'quest') h += '<label>Состояние</label><select id="ed-status">' + options(Object.keys(App.questStatus).map(function (s) { return [s, App.questStatus[s][0]]; }), o.status || 'new') + '</select>';
+    h += '<label>Кто видит</label><select id="ed-who">' + options([['master', 'Только мастер'], ['all', 'Все игроки']], o.hidden ? 'master' : 'all') + '</select>';
+    if (k === 'faction') {
+      h += '<label>Цвет</label><input type="color" id="ed-color" value="' + esc(o.color || '#d8a52a') + '"><label>Знак на знамени</label><div class="signs">' +
+        App.signs.map(function (s) { return '<button type="button" class="sign' + (s === o.sign ? ' active' : '') + '" data-act="sign" data-id="' + s + '" aria-label="Знак ' + s + '">' + App.signSvg(s) + '</button>'; }).join('') + '</div>';
+      h += '<label>Знамёна</label><p class="hint">' + (n ? 'Стоит: ' + n + '. Их можно перетаскивать, правый клик убирает знамя.' : 'Пока одно, посередине земель. Его можно перетащить.') + '</p>' +
+        '<div class="row"><button class="btn secondary" data-act="flags">' + (n ? 'Добавить знамёна' : 'Расставить знамёна') + '</button></div>';
+    }
+    h += '<label>Кратко (видно при наведении)</label><textarea id="ed-summary">' + esc(o.summary) + '</textarea>';
+    h += '<label>Описание</label><textarea id="ed-desc" rows="4">' + esc(o.description) + '</textarea>';
+    h += '<label>Секрет мастера (игроки не видят)</label><textarea id="ed-secret">' + esc(draft.secret) + '</textarea>';
+    return h + '<div class="row"><button class="btn" data-act="save">Сохранить</button>' +
+      (draft.isNew ? '' : '<button class="btn danger" data-act="delete">Удалить</button>') + '<button class="btn secondary" data-act="cancel">Отмена</button></div>';
+  }
+
   panel.addEventListener('input', function (e) {
     if (!draft) return;
     if (e.target.id === 'ed-lsize') { draft.obj.label.size = Math.max(10, +e.target.value || 40); redrawDraft(); return; }
     if (e.target.id === 'ed-radius' && draft.kind === 'place') { draft.obj.radius = +e.target.value || 40; redrawDraft(); }
-    if (e.target.id === 'ed-color' && draft.kind === 'region') { draft.obj.color = e.target.value; redrawDraft(); }
+    if (e.target.id === 'ed-level') { draft.obj.level = +e.target.value; redrawDraft(); }
+    if (e.target.id === 'ed-status') {
+      draft.obj.status = e.target.value; redrawDraft();
+      document.getElementById('ed-who').value = e.target.value === 'new' ? 'master' : 'all'; // выданное задание игроки видят
+    }
+    if (e.target.id === 'ed-color' && draft.area) { draft.obj.color = e.target.value; redrawDraft(); }
   });
 
   panel.addEventListener('click', function (e) {
@@ -434,6 +543,13 @@
     var act = b.getAttribute('data-act');
     if (act === 'new-region') startNew('region');
     else if (act === 'new-place') startNew('place');
+    else if (act === 'new-layer') startNew(b.getAttribute('data-id'));
+    else if (act === 'edit') { var it = App.findById(b.getAttribute('data-id')); if (it) { edit(it); map.flyToBounds(App.layerBounds(it), { padding: [60, 60], maxZoom: Math.max(map.getZoom(), -0.5), duration: 0.6 }); } }
+    else if (act === 'sign') { draft.obj.sign = b.getAttribute('data-id'); redrawDraft(); renderPanel(); }
+    else if (act === 'flags') startFlags();
+    else if (act === 'flags-done') endFlags(true);
+    else if (act === 'flags-undo') { draft.obj.flags.pop(); redrawDraft(); renderPanel(); }
+    else if (act === 'flags-cancel') endFlags(false);
     else if (act === 'undo') { draft.points.pop(); redrawDraft(); renderPanel(); }
     else if (act === 'label') startLabel();
     else if (act === 'label-done') endLabel(true);
@@ -457,9 +573,10 @@
       else if (e.key === 'Enter') endLabel(true);
       return;
     }
+    if (draft.flagMode) { if (e.key === 'Escape' || e.key === 'Enter') endFlags(e.key === 'Enter'); return; }
     if (e.key === 'Escape') { if (leaveForm()) { cancelDraft(); renderPanel(); } }
-    else if (e.key === 'Enter' && draft.kind === 'region' && !draft.closed) finishContour();
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && draft.kind === 'region' && draft.points.length) {
+    else if (e.key === 'Enter' && draft.area && !draft.closed) finishContour();
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && draft.area && draft.points.length) {
       e.preventDefault(); draft.points.pop(); redrawDraft(); renderPanel();
     }
   });
