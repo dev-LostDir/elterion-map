@@ -52,7 +52,22 @@
   map.createPane('props').style.zIndex = 402;
   L.imageOverlay('assets/table/table.jpg', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map);
   L.imageOverlay(DATA.image.url, bounds).addTo(map);
-  [['disc', -1032, 1522, -14, 2502], ['lyre', 4097, 1238, 5080, 2424], ['coin', -344, 2480, -60, 2770], ['dagger', 4083, 2641, 4665, 3196]].forEach(function (p) {
+  [['sign', 3440, 2400, 4000, 2960],
+   ['stack1', -1302, -918, -228, 107],
+   ['open1', -1203, 132, -117, 1030],
+   ['card1', 4317, -827, 5247, 166],
+   ['book1', 4890, 1772, 5761, 2811],
+   ['packet1', 4265, 2443, 5313, 3348],
+   ['card2', -827, 3246, 161, 4314],
+   ['stack2', 2038, 3185, 3072, 4164],
+   ['open2', 2842, 3481, 3918, 4386],
+   ['dagger1', -668, -413, 172, 272],
+   ['dagger2', 3888, -350, 4428, 355],
+   ['dagger3', -520, 2929, 180, 3659],
+   ['dagger4', 3873, 2900, 4411, 3763],
+   ['disc', -1469, 1174, -36, 2554],
+   ['lyre', 4097, 1238, 5080, 2424],
+   ['coin', -344, 2480, -60, 2770]].forEach(function (p) {
     L.imageOverlay('assets/table/' + p[0] + '.webp', box(p[1], p[2], p[3], p[4]), { pane: 'props' }).addTo(map);
   });
   map.fitBounds(box(-130, -300, W + 130, H + 300));

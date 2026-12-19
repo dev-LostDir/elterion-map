@@ -262,6 +262,15 @@ button.medal { color: #e3cc93; }
   color: var(--ink);
   border-color: #a5884f;
 }
+/* Знак затмения, бледно отпечатанный внизу листа. */
+#panel-content::after {
+  content: "";
+  display: block;
+  height: 150px;
+  margin-top: 26px;
+  background: url(../assets/table/sign-ink.webp) center / contain no-repeat;
+  opacity: 0.38;
+}
 #panel-close { position: absolute; top: 6px; right: 6px; color: var(--ink-soft); }
 #panel-close:hover { color: var(--ink); }
 #panel .p-type {
