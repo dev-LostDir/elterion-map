@@ -515,11 +515,11 @@ window.MAP_DATA = {
       "y": 1362,
       "radius": 45,
       "label": {"line":[[983,1415],[1113,1415]],"size":41},
-      "summary": "Город среди западных лесов.",
+      "summary": "Город среди лесов Люмериса.",
       "description": "",
       "details": [],
       "hooks": [],
-      "draft": true
+      "draft": false
     },
     {
       "id": "kobaris",
@@ -530,11 +530,11 @@ window.MAP_DATA = {
       "y": 1650,
       "radius": 50,
       "label": {"line":[[733,1704],[863,1704]],"size":41},
-      "summary": "Прибрежный город на юго-западе срединных земель.",
+      "summary": "Прибрежный город-гарнизон, стоящий на страже Люмериса.",
       "description": "",
       "details": [],
       "hooks": [],
-      "draft": true
+      "draft": false
     },
     {
       "id": "shimenshir",
