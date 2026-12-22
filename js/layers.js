@@ -6,7 +6,7 @@
   if (!App || !window.L) return;
   var map = App.map, DATA = App.data, esc = App.esc;
   var W = DATA.image.width, H = DATA.image.height;
-  var EMPTY = { faction: 'Фракций пока нет', danger: 'Опасных зон пока нет', rumor: 'Слухов пока нет', quest: 'Заданий пока нет' };
+  var EMPTY = { faction: 'Фракций пока нет', danger: 'Опасных зон пока нет', rumor: 'Слухов пока нет', quest: 'Заданий пока нет', pin: 'Заметок игроков пока нет' };
   var STATUS = { 'new': ['Не выдано', '#8b7f70'], taken: ['Взято', '#e9a92f'], done: ['Выполнено', '#5f9b57'] };
 
   map.createPane('mist').style.zIndex = 402;
@@ -89,6 +89,9 @@
   }
   function paper(o) {
     var q = o.layer === 'quest', st = STATUS[o.status] || STATUS['new'];
+    if (o.layer === 'pin') return svg('-60 -60 120 120', '<g transform="rotate(-2)"><path d="M-52-44H52V34L38 52H-52Z" fill="#e6d8ea" stroke="#3a2714" stroke-width="5" stroke-linejoin="round"/>' +
+      '<path d="M-34 24H34M-34 38H14" stroke="#8b7352" stroke-width="5"/><path d="M-19 13C-15-8 0-25 23-27C21-8 8 6-9 5" fill="#6a3f86"/><path d="M-19 13C-10-2 2-12 13-18" fill="none" stroke="#e6d8ea" stroke-width="3"/>' +
+      '<path d="M-24 16L-13 3" stroke="#6a3f86" stroke-width="5" stroke-linecap="round"/><circle cy="-43" r="12" fill="#a56cc4" stroke="#24150c" stroke-width="4"/></g>');
     return svg('-60 -60 120 120', '<g transform="rotate(' + (q ? -5 : 6) + ')"><path d="M-52-44H52V34L38 52H-52Z" fill="' + (q ? '#f0dfb6' : '#d8e2dc') + '" stroke="#3a2714" stroke-width="5" stroke-linejoin="round"/>' +
       '<path d="M-34 24H34M-34 38H14" stroke="#8b7352" stroke-width="5"/><text y="12" text-anchor="middle" font-family="Philosopher" font-size="52" fill="' + (q ? '#8e1f1b' : '#2d5875') + '">' +
       (q ? (o.status === 'done' ? '✓' : '!') : '?') + '</text><circle cy="-43" r="12" fill="' + (q ? st[1] : '#6fb3d9') + '" stroke="#24150c" stroke-width="4"/></g>');
@@ -284,7 +287,7 @@
     var old = marks, now = performance.now();
     group.clearLayers(); marks = []; lands.textContent = '';
     var live = App.interactive, edit = App.editMode;
-    var list = DATA.layers.filter(function (o) { return App.settings[o.layer] && App.isVisible(o) && o.id !== App.draftId; });
+    var list = DATA.layers.filter(function (o) { return App.settings[o.layer] && App.isVisible(o) && o.id !== App.draftId && !(edit && o.layer === 'pin'); });
     var here = {}, fresh = 0;
     list.forEach(function (o) { here[o.id] = true; });
     born.forEach(function (t, id) { if (!here[id]) born.delete(id); });
@@ -324,6 +327,7 @@
   function typeOf(o) {
     if (o.layer === 'faction') return 'Фракция';
     if (o.layer === 'rumor') return 'Слух';
+    if (o.layer === 'pin') return 'Заметка ' + (o.by || 'игрока');
     if (o.layer === 'quest') return 'Задание · ' + (STATUS[o.status] || STATUS['new'])[0].toLowerCase();
     var n = level(o);
     return n === 4 ? 'Особо опасная зона' : 'Опасная зона · угроза ' + n + ' из 3';
@@ -335,7 +339,7 @@
     onToggle: function (kind) {
       render();
       if (App.settings[kind] && !DATA.layers.some(function (o) { return o.layer === kind && App.isVisible(o); }))
-        App.toast(EMPTY[kind] + (App.master ? '. Добавь в редакторе' : ''));
+        App.toast(EMPTY[kind] + (App.master && kind !== 'pin' ? '. Добавь в редакторе' : ''));
     },
     layerBounds: function (o) {
       return L.latLngBounds((o.points || []).concat(spots(o)).map(function (p) { return App.toLL(p[0], p[1]); }));

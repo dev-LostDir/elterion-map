@@ -28,7 +28,7 @@
 
   // ---------- Настройки ----------
   var settings = { regions: true, towns: true, landmarks: true, master: false, collapsed: false,
-    faction: false, danger: false, rumor: false, quest: false };
+    faction: false, danger: false, rumor: false, quest: false, pin: false };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) {}
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)); } catch (e) {} }
 
@@ -436,6 +436,7 @@
     if (o.details && o.details.length) html += '<h3>Примечательное</h3>' + list(o.details);
     if (o.hooks && o.hooks.length) html += '<h3>Зацепки для приключений</h3>' + list(o.hooks);
     if (App.notesHtml) html += App.notesHtml(o, masterMode());
+    if (App.pinHtml) html += App.pinHtml(o);
     if (isRegion(o)) {
       var ps = placesIn(o);
       if (ps.length) {
@@ -561,7 +562,7 @@
   bindOpt('opt-regions', 'regions', applyLayerVisibility);
   bindOpt('opt-towns', 'towns', applyLayerVisibility);
   bindOpt('opt-landmarks', 'landmarks', applyLayerVisibility);
-  ['faction', 'danger', 'rumor', 'quest'].forEach(function (k) {
+  ['faction', 'danger', 'rumor', 'quest', 'pin'].forEach(function (k) {
     bindOpt('opt-' + k, k, function () {
       if (selected && selected.layer === k && !settings[k]) closePanel();
       App.onToggle(k);

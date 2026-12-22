@@ -149,3 +149,64 @@ revoke all on function public.log_change(), public.is_master(), public.map_versi
   public.save_object(text, text, boolean, jsonb, text, jsonb, boolean) from public, anon, authenticated;
 grant execute on function public.is_master(), public.map_version(), public.open_code(text) to anon, authenticated;
 grant execute on function public.save_object(text, text, boolean, jsonb, text, jsonb, boolean) to authenticated;
+
+-- ---------- Заметки игроков на карте: до трёх у каждого персонажа ----------
+-- Пишет игрок по своему коду, видят все. Менять и снимать можно только свои, мастер может снять любую.
+alter table public.objects drop constraint if exists objects_kind_check;
+alter table public.objects add constraint objects_kind_check
+  check (kind in ('region', 'place', 'party', 'road', 'faction', 'danger', 'rumor', 'quest', 'pin'));
+
+-- Теперь вместе с заметками отдаёт и id игрока, чтобы карта узнала его записки.
+create or replace function public.open_code(p_code text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', p.id, 'name', p.name, 'notes', coalesce(
+    (select jsonb_object_agg(n.object_id, n.body)
+       from public.notes n join public.objects o on o.id = n.object_id
+      where n.player_id = p.id and not o.hidden), '{}'::jsonb))
+  from public.players p
+  where p.code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
+$$;
+
+-- p_id пустой: новая заметка. Иначе правка своей.
+create or replace function public.save_pin(p_code text, p_id text, p_x integer, p_y integer, p_name text, p_body text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  pl public.players;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_body text := btrim(coalesce(p_body, ''));
+  v_id text := p_id;
+  v_data jsonb;
+begin
+  -- Строка игрока блокируется, чтобы два устройства сразу не обошли лимит
+  select * into pl from public.players where code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex') for update;
+  if not found then raise exception 'unknown code' using errcode = 'PN001'; end if;
+  if char_length(v_name) not between 1 and 60 or char_length(v_body) > 600
+     or p_x is null or p_y is null or p_x not between 0 and 4096 or p_y not between 0 and 3072 then
+    raise exception 'bad note' using errcode = 'PN003';
+  end if;
+  v_data := jsonb_build_object('name', v_name, 'description', v_body, 'x', p_x, 'y', p_y, 'owner', pl.id, 'by', pl.name);
+  if v_id is null then
+    if (select count(*) from public.objects where kind = 'pin' and data->>'owner' = pl.id) >= 3 then
+      raise exception 'too many notes' using errcode = 'PN002';
+    end if;
+    v_id := 'pin_' || replace(gen_random_uuid()::text, '-', '');
+    insert into public.objects (id, kind, sort, hidden, data)
+    values (v_id, 'pin', (select coalesce(max(sort), 0) + 1 from public.objects), false, v_data);
+  else
+    update public.objects set data = v_data, updated_at = now() where id = v_id and kind = 'pin' and data->>'owner' = pl.id;
+    if not found then raise exception 'note not found' using errcode = 'P0002'; end if;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.delete_pin(p_code text, p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.objects o using public.players p
+  where o.id = p_id and o.kind = 'pin' and o.data->>'owner' = p.id
+    and p.code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
+  if not found then raise exception 'note not found' using errcode = 'P0002'; end if;
+end $$;
+
+revoke all on function public.save_pin(text, text, integer, integer, text, text), public.delete_pin(text, text) from public, anon, authenticated;
+grant execute on function public.save_pin(text, text, integer, integer, text, text), public.delete_pin(text, text) to anon, authenticated;

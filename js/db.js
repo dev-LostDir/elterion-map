@@ -127,7 +127,7 @@
     version: function () { return rpc('map_version'); },
     isMaster: function () { return rpc('is_master'); },
     openCode: function (code) { return call('/rest/v1/rpc/open_code', { method: 'POST', body: { p_code: code } }); },
-    objects: function () { return rows('objects?select=id,kind,hidden,data&kind=in.(region,place,party,faction,danger,rumor,quest)&order=sort,id'); },
+    objects: function () { return rows('objects?select=id,kind,hidden,data&kind=in.(region,place,party,faction,danger,rumor,quest,pin)&order=sort,id'); },
     masterData: async function () {
       var r = await Promise.all([rows('players?select=id,name&order=sort,id'), rows('secrets?select=object_id,body'), rows('notes?select=player_id,object_id,body')]);
       var out = { players: r[0], secrets: {}, notes: {} };
@@ -145,6 +145,11 @@
       if (!gone || !gone.length) throw new Error('not deleted');
       announce();
     },
+    // Заметки игроков на карте: база сама проверяет код, лимит и автора.
+    savePin: function (code, p) {
+      return told(call('/rest/v1/rpc/save_pin', { method: 'POST', body: { p_code: code, p_id: p.id || null, p_x: p.x, p_y: p.y, p_name: p.name, p_body: p.body } }));
+    },
+    dropPin: function (code, id) { return told(call('/rest/v1/rpc/delete_pin', { method: 'POST', body: { p_code: code, p_id: id } })); },
     addPlayer: function (p) { return api('/rest/v1/players', { method: 'POST', body: p }); },
     setCode: async function (id, hash) {
       var r = await api('/rest/v1/players?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { code_hash: hash }, headers: { Prefer: 'return=representation' } });

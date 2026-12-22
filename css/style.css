@@ -333,7 +333,7 @@ button.medal { color: #e3cc93; }
 .badge.hidden-badge { background: #3a2c22; color: #f4e3c0; }
 
 /* ---------- Личный код ---------- */
-#code-dialog {
+:is(#code-dialog, #pin-dialog) {
   width: min(400px, calc(100vw - 32px));
   padding: 20px 22px;
   background: var(--parchment);
@@ -343,10 +343,10 @@ button.medal { color: #e3cc93; }
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
   font-family: var(--serif);
 }
-#code-dialog::backdrop { background: rgba(15, 12, 9, 0.55); }
-#code-dialog h2 { margin: 0 0 8px; font-size: 24px; }
-#code-dialog p { margin: 0 0 12px; line-height: 1.45; font-size: 15px; }
-#code-dialog input {
+:is(#code-dialog, #pin-dialog)::backdrop { background: rgba(15, 12, 9, 0.55); }
+:is(#code-dialog, #pin-dialog) h2 { margin: 0 0 8px; font-size: 24px; }
+:is(#code-dialog, #pin-dialog) p { margin: 0 0 12px; line-height: 1.45; font-size: 15px; }
+:is(#code-dialog, #pin-dialog) input {
   width: 100%;
   padding: 9px 10px;
   font: 17px Consolas, monospace;
@@ -355,8 +355,8 @@ button.medal { color: #e3cc93; }
   background: #fffaf0;
   color: var(--ink);
 }
-#code-dialog .error { min-height: 1.45em; margin: 6px 0; color: #8c2a1c; }
-#code-dialog .row { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(#code-dialog, #pin-dialog) .error { min-height: 1.45em; margin: 6px 0; color: #8c2a1c; }
+:is(#code-dialog, #pin-dialog) .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Редактор ---------- */
 #editor {
@@ -446,10 +446,10 @@ button.medal { color: #e3cc93; }
 
 /* ---------- Вход мастера и редактор на телефоне ---------- */
 [data-master][hidden] { display: none; }
-#code-dialog label { display: block; margin: 8px 0 3px; font-size: 14px; }
-#code-dialog input { width: 100%; }
-#code-dialog .alt { margin: 14px 0 0; font-size: 14px; }
-#code-dialog .link { background: none; border: none; padding: 0; font: inherit; }
+:is(#code-dialog, #pin-dialog) label { display: block; margin: 8px 0 3px; font-size: 14px; }
+:is(#code-dialog, #pin-dialog) input { width: 100%; }
+:is(#code-dialog, #pin-dialog) .alt { margin: 14px 0 0; font-size: 14px; }
+:is(#code-dialog, #pin-dialog) .link { background: none; border: none; padding: 0; font: inherit; }
 #editor h3 { margin: 0 0 6px; font-size: 16px; color: var(--gold-bright); }
 #editor .player { align-items: center; justify-content: space-between; margin: 4px 0; }
 #editor .player .btn { padding: 3px 9px; font-size: 13px; }
@@ -508,7 +508,7 @@ button.medal { color: #e3cc93; }
 .mark-faction .mark-in { --w: calc(var(--mark) * 0.5); transform: translate(-11%, -96%); transform-origin: 11% 96%; }
 .mark-faction.big .mark-in { --w: calc(var(--mark) * 0.68); }
 .mark-danger .mark-in { --w: calc(var(--mark) * 0.62 * var(--n)); }
-.mark-rumor .mark-in, .mark-quest .mark-in { --w: calc(var(--mark) * 0.95 * var(--z, 1)); }
+.mark-rumor .mark-in, .mark-quest .mark-in, .mark-pin .mark-in { --w: calc(var(--mark) * 0.95 * var(--z, 1)); }
 .mark svg { transform-origin: 50% 100%; }
 .mark-danger svg { transform-origin: 50% 50%; }
 .mark-faction svg { transform-origin: 11% 96%; }
@@ -546,12 +546,12 @@ canvas.mist { animation: mist 5s ease-in-out infinite; }
 
 /* Окна мастера и вход появляются плавно: анимация запускается сама, когда окно показывают. */
 #editor:not([hidden]), #path-panel:not([hidden]) { animation: box-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
-#code-dialog[open] { animation: dialog-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+:is(#code-dialog, #pin-dialog)[open] { animation: dialog-in 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes box-in { from { opacity: 0; transform: translateX(-40px); } }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
 #editor input[type=range] { width: 100%; accent-color: var(--gold-bright); }
 @media (max-width: 700px) { @keyframes box-in { from { opacity: 0; transform: translateY(40px); } } }
-@media (prefers-reduced-motion: reduce) { #editor:not([hidden]), #path-panel:not([hidden]), #code-dialog[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #editor:not([hidden]), #path-panel:not([hidden]), :is(#code-dialog, #pin-dialog)[open] { animation: none; } }
 
 /* ---------- Книга на столе ---------- */
 #map .book-spot { pointer-events: none; overflow: visible; }
@@ -635,3 +635,11 @@ html.intro-out #path-panel { transition: opacity 0.8s; }
 .disc-spot.lit .disc-dragon { pointer-events: stroke; touch-action: none; }
 .disc-spot.lit .disc-eclipse { cursor: inherit; }
 .drawing .disc-spot * { pointer-events: none !important; }
+
+/* ---------- Заметки игроков ---------- */
+#pin-bar { position: fixed; left: 50%; width: max-content; bottom: 22px; z-index: 1200; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 9px 14px; transform: translateX(-50%); }
+#pin-bar[hidden] { display: none; }
+#pin-dialog textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #a58d68; border-radius: 5px; background: #fffaf0; color: #2b2118; font: 16px/1.4 var(--serif); resize: vertical; }
+#pin-dialog input[type=text] { font: 17px var(--serif); }
+#pin-dialog .hint { margin: 8px 0 0; font-size: 14px; }
+#panel .p-pin { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

@@ -8,7 +8,7 @@
   var CODE_KEY = 'elterion-map-player-code', CACHE_KEY = 'elterion-map-cache';
   var POLL_MS = 30000;
 
-  var me = null;      // игрок, чей код введён: { name, notes }
+  var me = null;      // игрок, чей код введён: { id, name, notes }
   var master = null;  // данные мастера: { players, secrets, notes }
   var version = null; // номер последнего изменения в базе, которое уже на экране
 
@@ -41,7 +41,7 @@
       if (r.kind === 'region') { if (o.points && o.points.length > 2) out.regions.push(o); }
       else if (r.kind === 'place') out.places.push(o);
       else if (r.kind === 'faction' || r.kind === 'danger') { if (o.points && o.points.length > 2) { o.layer = r.kind; out.layers.push(o); } }
-      else if (r.kind === 'rumor' || r.kind === 'quest') { o.layer = r.kind; out.layers.push(o); }
+      else if (r.kind === 'rumor' || r.kind === 'quest' || r.kind === 'pin') { o.layer = r.kind; out.layers.push(o); }
     });
     return out;
   }
@@ -123,6 +123,7 @@
     btn.classList.toggle('active', on);
     App.setMaster(!!master);
     if (window.ElterionEditor) ElterionEditor.refresh();
+    if (window.ElterionPins) ElterionPins.refresh();
     if (Path && !master) Path.close();
   }
   var ROW = '<div class="row">', CLOSE = '<button type="button" class="btn secondary" data-do="close">Отмена</button>';
@@ -135,13 +136,13 @@
     } else if (master || me) {
       dlg.innerHTML = '<h2>' + esc(title()) + '</h2><p>' + (master
         ? 'В меню есть «Режим мастера», «Путь» и «Редактор». Всё, что сохранишь, сразу появится у игроков. На чужом устройстве не забудь нажать «Выйти».'
-        : 'Нажимай на названия на карте: твои заметки видны внизу описания. Браузер запомнил код, вводить его снова не нужно.') + '</p>' +
+        : 'Нажми на город или регион на карте. Если твой персонаж знает о нём что-то особенное, это будет написано под общим описанием. Код вводить снова не нужно, браузер его запомнил.') + '</p>' +
         ROW + '<button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="' + (master ? 'logout' : 'forget') + '">Выйти</button></div>' +
         (master ? '' : '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>');
     } else {
       dlg.innerHTML = '<form data-form="code"><h2>Личный код</h2><p>Введи код от мастера, чтобы увидеть заметки своего персонажа.</p>' +
         '<input id="code-input" type="text" aria-label="Личный код" placeholder="Код от мастера" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
-        '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Открыть заметки</button>' + CLOSE + '</div></form>' +
+        '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Войти</button>' + CLOSE + '</div></form>' +
         '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>';
     }
   }
@@ -203,6 +204,7 @@
     players: function () { return master ? master.players : []; },
     secret: function (oid) { return (master && master.secrets[oid]) || ''; },
     get: function (pid, oid) { return (master && (master.notes[pid] || {})[oid]) || ''; },
+    playerId: function () { return (me && me.id) || ''; }, code: function () { return read(CODE_KEY); },
     cleanCode: cleanCode, reload: load, poll: poll, site: 'https://dev-lostdir.github.io/elterion-map/'
   };
 

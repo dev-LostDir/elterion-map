@@ -34,8 +34,10 @@
       <label class="medal"><input type="checkbox" id="opt-danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-5 0-7.500 3.200-7.500 7 0 2.600 1.500 3.800 3 4.500V20h9v-4.500c1.500-.7 3-1.900 3-4.500 0-3.800-2.500-7-7.500-7z"/><circle cx="9" cy="11.500" r="1.300"/><circle cx="15" cy="11.500" r="1.300"/></svg><span class="name">Опасности</span></label>
       <label class="medal"><input type="checkbox" id="opt-rumor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-9l-4 4v-4H4z"/><path d="M10 9.300c.3-2.300 4-2 3.800.2-.1 1.300-1.800 1.300-1.800 2.600M12 14v.1"/></svg><span class="name">Слухи</span></label>
       <label class="medal"><input type="checkbox" id="opt-quest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v13l-3 3H6zM12 8v5M12 16v.1"/></svg><span class="name">Задания</span></label>
+      <label class="medal"><input type="checkbox" id="opt-pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v12l-4 4H5z"/><path d="M8 14c.6-3.500 3-6 7-6.300-.3 3.400-2.500 5.300-5.600 5.200M8 15.500l2-2.300"/></svg><span class="name">Заметки игроков</span></label>
       <label class="medal" data-master hidden><input type="checkbox" id="opt-master"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.700"/></svg><span class="name">Режим мастера</span></label>
       <button id="code-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M11 12l8 8M16 17l3-3"/></svg><span class="name">Ввести код</span></button>
+      <button hidden id="pin-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v12l-4 4H5zM12 8v7M8.500 11.500h7"/></svg><span class="name">Оставить заметку</span></button>
       <button data-master hidden id="path-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c7 0 1-8 7-8s1-6 4-7" stroke-dasharray="3.500 3"/><circle cx="4.500" cy="20" r="1.500"/><path d="M15 3h5l-1.500 2.500L20 8h-5z"/></svg><span class="name">Путь</span></button>
       <button data-master hidden id="editor-toggle" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.200-4.500L16 4.700l3.300 3.300L8.500 18.800zM13.700 7l3.300 3.300"/></svg><span class="name">Редактор</span></button>
     </div>
@@ -56,6 +58,10 @@
   <!-- Личный код игрока -->
   <dialog id="code-dialog"></dialog>
 
+  <!-- Заметка игрока: выбор места и текст -->
+  <div id="pin-bar" class="ui-box" role="status" hidden><span>Нажми на карту там, где приколоть заметку</span><button class="btn secondary">Отмена</button></div>
+  <dialog id="pin-dialog"></dialog>
+
   <div id="coords" hidden></div>
 
   <script src="lib/leaflet/leaflet.js"></script>
@@ -68,6 +74,7 @@
   <script src="js/db.js"></script>
   <script src="js/path.js"></script>
   <script src="js/notes.js"></script>
+  <script src="js/pins.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/intro.js" onerror="document.documentElement.className = ''"></script>
 </body>
