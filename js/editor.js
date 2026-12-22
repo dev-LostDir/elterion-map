@@ -380,19 +380,21 @@
   }
 
   // ---------- Игроки и резервная копия ----------
-  async function makeCode() {
-    var abc = 'ABCDEFGHJKMNPQRSTVWXYZ23456789', raw = '';
-    while (raw.length < 16) {
-      var b = crypto.getRandomValues(new Uint8Array(1))[0];
-      if (b < 240) raw += abc[b % 30];
-    }
+  // Код придумывает мастер. В базу уходит только отпечаток слова без пробелов и дефисов, большими буквами.
+  async function askCode(name) {
+    var text = (prompt('Код для ' + name + ': слово латиницей, от 6 букв или цифр. Большие и маленькие буквы не важны:') || '').trim();
+    if (!text) return null;
+    var raw = Notes.cleanCode(text);
+    if (raw.length < 6 || /[^A-Za-z0-9 -]/.test(text)) { App.toast('Нужно не меньше 6 латинских букв или цифр'); return null; }
     var hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)));
-    return { code: raw.replace(/(.{4})(?=.)/g, '$1-'), hash: Array.from(hash, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('') };
+    return { code: text.replace(/ +/g, '-'), hash: Array.from(hash, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('') };
   }
   async function newPlayer() {
     var name = (prompt('Имя персонажа в родительном падеже, как в заголовке «Заметки для …»:') || '').trim();
     if (!name) return;
-    var c = await makeCode(), base = slug(name).slice(0, 60), id = base, n = 2;
+    var c = await askCode(name);
+    if (!c) return;
+    var base = slug(name).slice(0, 60), id = base, n = 2;
     while (Notes.players().some(function (p) { return p.id === id; })) id = base + '_' + n++;
     send(async function () {
       await DB.addPlayer({ id: id, name: name, sort: Notes.players().length + 1, code_hash: c.hash });
@@ -401,8 +403,8 @@
   }
   async function newCode(id) {
     var p = Notes.players().filter(function (x) { return x.id === id; })[0];
-    if (!p || !confirm('Сделать новый код для ' + p.name + '? Старый код и ссылка перестанут работать.')) return;
-    var c = await makeCode();
+    var c = p && await askCode(p.name);
+    if (!c || !confirm('Заменить код для ' + p.name + ' на «' + c.code + '»? Старый код и ссылка перестанут работать.')) return;
     send(async function () { await DB.setCode(id, c.hash); freshCode = { name: p.name, code: c.code }; }, 'Код заменён');
   }
   async function backup() {

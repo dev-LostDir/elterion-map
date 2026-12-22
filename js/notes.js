@@ -140,7 +140,7 @@
         (master ? '' : '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>');
     } else {
       dlg.innerHTML = '<form data-form="code"><h2>Личный код</h2><p>Введи код от мастера, чтобы увидеть заметки своего персонажа.</p>' +
-        '<input id="code-input" type="text" aria-label="Личный код" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+        '<input id="code-input" type="text" aria-label="Личный код" placeholder="Код от мастера" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
         '<p class="error" role="alert"></p>' + ROW + '<button class="btn">Открыть заметки</button>' + CLOSE + '</div></form>' +
         '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>';
     }
@@ -203,7 +203,7 @@
     players: function () { return master ? master.players : []; },
     secret: function (oid) { return (master && master.secrets[oid]) || ''; },
     get: function (pid, oid) { return (master && (master.notes[pid] || {})[oid]) || ''; },
-    reload: load, poll: poll, site: 'https://dev-lostdir.github.io/elterion-map/'
+    cleanCode: cleanCode, reload: load, poll: poll, site: 'https://dev-lostdir.github.io/elterion-map/'
   };
 
   // ---------- Запуск ----------
