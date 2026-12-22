@@ -602,3 +602,28 @@ canvas.mist { animation: mist 5s ease-in-out infinite; }
   #book .shut { top: 6px; right: 6px; }
   #book .hint { bottom: 64px; }
 }
+
+/* ---------- Заставка: карта раскатывается ---------- */
+html.intro .leaflet-map-pane > .leaflet-pane:not(.leaflet-table-pane, .leaflet-sheet-pane, .leaflet-intro-pane, .leaflet-props-pane),
+html.intro .on-map,
+html.intro .leaflet-control-container,
+html.intro #topbar,
+html.intro #controls,
+html.intro #panel,
+html.intro #editor,
+html.intro #path-panel { opacity: 0; visibility: hidden; }
+html.intro-out .leaflet-map-pane > .leaflet-pane:not(.leaflet-table-pane, .leaflet-sheet-pane, .leaflet-intro-pane, .leaflet-props-pane),
+html.intro-out .on-map,
+html.intro-out .leaflet-control-container,
+html.intro-out #topbar,
+html.intro-out #controls,
+html.intro-out #panel,
+html.intro-out #editor,
+html.intro-out #path-panel { transition: opacity 0.8s; }
+.intro-cover { position: absolute; inset: 0; z-index: 2500; }
+.intro-cover canvas, .intro-dark { position: absolute; inset: 0; pointer-events: none; }
+.intro-dark { background: #000; }
+.intro-roll { position: absolute; background: #b8996a url(../assets/table/back.webp); }
+.intro-roll i { position: absolute; inset: 0; background:
+  linear-gradient(270deg, rgba(27, 13, 4, 0.69), rgba(255, 240, 200, 0.22) 22%, rgba(255, 238, 192, 0.3) 34%, transparent 52%, rgba(27, 13, 4, 0.6) 82%, rgba(13, 5, 2, 0.88)),
+  linear-gradient(180deg, rgba(36, 17, 5, 0.8), transparent 2.5%, transparent 97.5%, rgba(36, 17, 5, 0.8)); }

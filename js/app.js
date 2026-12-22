@@ -50,8 +50,13 @@
   // Карта лежит на столе: стол под ней, а диск, лира и мелочи чуть заходят на её край.
   map.createPane('table').style.zIndex = 390;
   map.createPane('props').style.zIndex = 402;
-  L.imageOverlay('assets/table/table.jpg?2', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map);
-  L.imageOverlay(DATA.image.url, bounds).addTo(map);
+  map.createPane('sheet').style.zIndex = 395;
+  // Бумага с рваным краем лежит отдельно от стола, чтобы карту можно было раскатать (intro.js)
+  var sheet = {
+    table: L.imageOverlay('assets/table/table.jpg?3', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map),
+    paper: L.imageOverlay('assets/table/sheet.webp', box(-260, -260, 4356, 3332), { pane: 'sheet' }).addTo(map),
+    map: L.imageOverlay(DATA.image.url, bounds, { pane: 'sheet' }).addTo(map)
+  }, props = {};
   [['sign', 3440, 2400, 4000, 2960],
    ['stack1', -1302, -918, -228, 107],
    ['open1', -1203, 132, -117, 1030],
@@ -68,7 +73,7 @@
    ['disc', -1469, 1174, -36, 2554],
    ['lyre', 4097, 1238, 5080, 2424],
    ['coin', -344, 2480, -60, 2770]].forEach(function (p) {
-    L.imageOverlay('assets/table/' + p[0] + '.webp', box(p[1], p[2], p[3], p[4]), { pane: 'props' }).addTo(map);
+    props[p[0]] = L.imageOverlay('assets/table/' + p[0] + '.webp', box(p[1], p[2], p[3], p[4]), { pane: 'props', className: p[0] === 'sign' ? 'on-map' : '' }).addTo(map);
   });
   map.fitBounds(box(-130, -300, W + 130, H + 300));
   map.setMinZoom(Math.floor(map.getZoom() * 4) / 4 - 0.25);
@@ -162,7 +167,7 @@
   [['С', 3720, 2396], ['Ю', 3720, 2990], ['З', 3438, 2680], ['В', 4006, 2680]].forEach(function (p) {
     svgEl('text', { x: p[1], y: p[2] }, compass).textContent = p[0];
   });
-  L.svgOverlay(compass, box(3340, 2300, 4096, 3072), { pane: 'props', interactive: false }).addTo(map);
+  L.svgOverlay(compass, box(3340, 2300, 4096, 3072), { pane: 'props', interactive: false, className: 'on-map' }).addTo(map);
 
   // ---------- Плавное появление ----------
   // Если в системе отключены анимации, всё появляется сразу.
@@ -637,7 +642,7 @@
   // ---------- Доступ для редактора ----------
   var App = window.ElterionApp = {
     master: false, setMaster: setMaster, showMaster: showMaster, replaceData: replaceData, openHash: openHash,
-    map: map, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
+    map: map, sheet: sheet, props: props, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
     render: render, select: select, openPanel: openPanel, closePanel: closePanel,
     findById: findById, isRegion: isRegion, isVisible: isVisible, toast: toast,
     labelBand: labelBand, hasLabel: hasLabel,

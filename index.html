@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- Заставка: карта раскатывается. Не нужна, если открыли ссылку на место или на устройстве отключены анимации -->
+  <script>if (location.hash.length < 2 && window.CSS && CSS.supports('translate', '1px') && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.className = 'intro';</script>
   <div id="map"></div>
 
   <!-- Заголовок и поиск -->
@@ -66,5 +68,6 @@
   <script src="js/path.js"></script>
   <script src="js/notes.js"></script>
   <script src="js/editor.js"></script>
+  <script src="js/intro.js" onerror="document.documentElement.className = ''"></script>
 </body>
 </html>
