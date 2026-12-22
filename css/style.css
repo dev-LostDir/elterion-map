@@ -643,3 +643,40 @@ html.intro-out #path-panel { transition: opacity 0.8s; }
 #pin-dialog input[type=text] { font: 17px var(--serif); }
 #pin-dialog .hint { margin: 8px 0 0; font-size: 14px; }
 #panel .p-pin { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* ---------- Подзорная труба ---------- */
+#map .spy-spot { pointer-events: none; overflow: visible; }
+.spy-spot .spy-hit { fill: transparent; pointer-events: all; cursor: url(../assets/spy/ask.png) 20 22, help; outline: none; }
+.spy-spot .spy-hit:focus-visible { stroke: var(--gold-bright); stroke-width: 8; }
+.spy-spot.away image { visibility: hidden; }
+.drawing .spy-spot .spy-hit { pointer-events: none; }
+
+#spy { position: fixed; inset: 0; z-index: 3000; display: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+#spy .dim { position: absolute; inset: 0; opacity: 0; background: #050403; }
+#spy .fly { position: absolute; left: 0; top: 0; pointer-events: none; }
+#spy .fly img { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+#spy .view { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); visibility: hidden; }
+#spy .glass { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #0a0d10; touch-action: none; cursor: none; }
+#spy .glass.clean { cursor: default; }
+#spy .rim { position: absolute; left: 50%; top: 50%; max-width: none; transform: translate(-50%, -50%); pointer-events: none; }
+#spy .world { position: absolute; inset: -5%; background: linear-gradient(#1c2830, #4d616c 45%, #8d9fa8 80%); }
+#spy .world > * { position: absolute; }
+#spy .hero { left: 0; top: 17%; width: 100%; -webkit-mask-image: linear-gradient(#000 57%, transparent 86%); mask-image: linear-gradient(#000 57%, transparent 86%); }
+#spy .haze { inset: 0; background: radial-gradient(60% 55% at 52% 36%, rgba(131, 151, 161, 0.12), rgba(127, 147, 157, 0.8)); }
+#spy .low { inset: 0; background: linear-gradient(rgba(169, 185, 192, 0) 55%, rgba(163, 180, 188, 0.82) 75%, #a9b9c0 86%); }
+#spy .veil { inset: 0; background: #8b9ea8; }
+#spy .fog { inset: -10% 0; background: url(../assets/spy/fog1.webp) repeat-x; background-size: 200% 100%; animation: spy-drift 90s linear infinite; }
+#spy .far { opacity: 0.45; }
+#spy .mid { opacity: 0.28; background-image: url(../assets/spy/fog2.webp); animation-duration: 55s; }
+#spy .near { opacity: 0.75; animation-duration: 38s; animation-direction: reverse; -webkit-mask-image: linear-gradient(transparent 48%, #000 78%); mask-image: linear-gradient(transparent 48%, #000 78%); }
+@keyframes spy-drift { to { background-position-x: 200%; } }
+#spy canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#spy .shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.55) 68%, rgba(0, 0, 0, 0.87) 71%), radial-gradient(40% 26% at 30% 18%, rgba(223, 241, 255, 0.11), transparent); }
+#spy .cloth { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; filter: drop-shadow(3px 7px 6px rgba(0, 0, 0, 0.67)); }
+#spy .shut { position: absolute; top: 12px; right: 12px; width: 46px; height: 46px; padding: 0; border: 2px solid var(--gold-bright); border-radius: 50%; background: radial-gradient(circle at 60% 25%, #4b4238, #2a231c 55%, #14100c); color: #ffe6a3; font: 19px/1 Philosopher, var(--serif); cursor: pointer; visibility: hidden; }
+#spy.open .shut { visibility: visible; }
+#spy .shut:hover { filter: brightness(1.25); }
+#spy .shut:focus-visible { outline: 3px solid #fff6da; outline-offset: 2px; }
+#spy .hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 7px 14px; border-radius: 8px; background: rgba(28, 24, 20, 0.92); color: #f4ead3; pointer-events: none; }
+#spy .hint[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #spy .fog { animation: none; } }
