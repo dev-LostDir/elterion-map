@@ -23,7 +23,50 @@
     moon: '<path d="M9-20A21 21 0 1 0 9 20A16 16 0 1 1 9-20Z"/>',
     tree: '<path d="M0-23L-15 3H-7L-17 14H-4V22H4V14H17L7 3H15Z"/>',
     wave: '<path class="ln" d="M-21-7q7-9 14 0t14 0t14 0M-21 9q7-9 14 0t14 0t14 0"/>',
-    claw: '<path class="ln" d="M-15-18Q-13 4-19 20M0-20Q2 2-3 21M15-18Q18 4 13 20"/>'
+    claw: '<path class="ln" d="M-15-18Q-13 4-19 20M0-20Q2 2-3 21M15-18Q18 4 13 20"/>',
+    eclipse: '<path class="ln" style="stroke-width:3" d="M0-21A21 21 0 1 1 0 21A21 21 0 1 1 0-21Z"/><path fill-rule="evenodd" d="M0-16A16 16 0 1 1 0 16A16 16 0 1 1 0-16ZM-4-12A11.500 11.500 0 1 0-4 11A11.500 11.500 0 1 0-4-12Z"/><path d="M-4-7A4 4 0 0 1-2 0L0 7H-8L-6 0A4 4 0 0 1-4-7Z"/>',
+    flame: '<path fill-rule="evenodd" d="M2-23C4-12 16-8 16 6C16 16 9 22 0 22C-9 22-16 16-16 6C-16-2-10-6-9-13C-5-11-3-8-3-5C1-9 3-15 2-23ZM0 17C-5 17-7 13-6 9C-5 5-1 4 0-1C3 4 6 6 6 11C6 15 3 17 0 17Z"/>',
+    drop: '<path d="M0-23C7-10 15-3 15 7A15 15 0 0 1-15 7C-15-3-7-10 0-23Z"/>',
+    snow: '<g transform="rotate(0)"><path class="ln" style="stroke-width:3.5" d="M0 0V-21M-6-19L0-12L6-19"/></g><g transform="rotate(60)"><path class="ln" style="stroke-width:3.5" d="M0 0V-21M-6-19L0-12L6-19"/></g><g transform="rotate(120)"><path class="ln" style="stroke-width:3.5" d="M0 0V-21M-6-19L0-12L6-19"/></g><g transform="rotate(180)"><path class="ln" style="stroke-width:3.5" d="M0 0V-21M-6-19L0-12L6-19"/></g><g transform="rotate(240)"><path class="ln" style="stroke-width:3.5" d="M0 0V-21M-6-19L0-12L6-19"/></g><g transform="rotate(300)"><path class="ln" style="stroke-width:3.5" d="M0 0V-21M-6-19L0-12L6-19"/></g>',
+    bolt: '<path d="M5-23L-14 4H-2L-6 23L14-5H2Z"/>',
+    mountain: '<path fill-rule="evenodd" d="M-24 18L-7-17L2 1L8-8L24 18ZM-7-7L-12 4L-7 1L-3 4Z"/>',
+    shield: '<path fill-rule="evenodd" d="M0-22L18-16V0C18 12 9 19 0 23C-9 19-18 12-18 0V-16ZM-11-1L0-11L11-1V8L0-2L-11 8Z"/>',
+    swords: '<g transform="rotate(45)"><path d="M-3 9V-18L0-25L3-18V9H10V14H3V24H-3V14H-10V9Z"/></g><g transform="rotate(-45)"><path d="M-3 9V-18L0-25L3-18V9H10V14H3V24H-3V14H-10V9Z"/></g>',
+    axe: '<path d="M-3-23H3V23H-3Z"/><path d="M2-15Q11-13 18-20Q25-7 18 7Q11-1 2-3Z"/><g transform="scale(-1 1)"><path d="M2-15Q11-13 18-20Q25-7 18 7Q11-1 2-3Z"/></g>',
+    hammer: '<g transform="rotate(38)"><path d="M-14-22H8L17-13L8-5H-14ZM-3-5H3V25H-3Z"/></g>',
+    bow: '<path class="ln" style="stroke-width:5" d="M-7-21Q21 0-7 21"/><path class="ln" style="stroke-width:2" d="M-7-21V21"/><path class="ln" style="stroke-width:3" d="M-20 0H14"/><path d="M23 0L12-6V6Z"/>',
+    trident: '<path class="ln" style="stroke-width:5" d="M0 21V-14M-14-12V-8Q-14 3 0 3Q14 3 14-8V-12"/><path d="M0-24L6-13H-6ZM-14-21L-8-10H-20ZM14-21L20-10H8Z"/>',
+    anchor: '<path class="ln" style="stroke-width:5" d="M0-10V19M-9-5H9M-19 4Q-17 19 0 19Q17 19 19 4"/><circle class="ln" style="stroke-width:4" cy="-16" r="5"/>',
+    ship: '<path d="M-22 8H22L15 20H-15ZM-2-23H2V9H-2ZM5-18Q19-8 18 4H5ZM-5-14Q-17-6-17 4H-5Z"/>',
+    key: '<path class="ln" style="stroke-width:5" d="M0-2V20M1 19H9M1 11H7"/><circle class="ln" style="stroke-width:5" cy="-12" r="8"/>',
+    eye: '<path fill-rule="evenodd" d="M-24 0Q0-26 24 0Q0 26-24 0ZM0-9A9 9 0 1 0 0 9A9 9 0 1 0 0-9Z"/><circle r="5"/>',
+    hand: '<path class="ln" style="stroke-width:6" d="M-12 4V-10M-4 2V-18M4 2V-18M12 4V-12M14 14L21 3"/><path d="M-15 1H15V9Q14 22 0 22Q-14 22-15 9Z"/>',
+    skull: '<path fill-rule="evenodd" d="M0-22C-15-22-21-11-20-1C-19 6-14 8-12 10V20H12V10C14 8 19 6 20-1C21-11 15-22 0-22ZM-8-9A5.500 5.500 0 1 0-8 2A5.500 5.500 0 1 0-8-9ZM8-9A5.500 5.500 0 1 0 8 2A5.500 5.500 0 1 0 8-9ZM0 4L-3 10H3ZM-5 15H-3V20H-5ZM3 15H5V20H3Z"/>',
+    wolf: '<path fill-rule="evenodd" d="M-18-23L-7-12H7L18-23L20-2L11 8L5 21H-5L-11 8L-20-2ZM-12-4L-3 1L-9 3ZM12-4L3 1L9 3Z"/>',
+    bull: '<path fill-rule="evenodd" d="M-10-7H10L7 14Q0 24-7 14ZM-7-1L-2 3L-6 5ZM7-1L2 3L6 5Z"/><path d="M9-7C18-7 20-14 18-22C27-12 24 4 9 4Z"/><g transform="scale(-1 1)"><path d="M9-7C18-7 20-14 18-22C27-12 24 4 9 4Z"/></g>',
+    eagle: '<path d="M0-22L5-16L3-9Q12-19 24-17Q22-3 9 5L5 8L9 21L0 16L-9 21L-5 8L-9 5Q-22-3-24-17Q-12-19-3-9L-4-16Z"/>',
+    snake: '<path class="ln" d="M10-15Q-6-24-10-13Q-12-4 1 0Q16 4 11 14Q4 22-16 18"/><path d="M6-21Q19-22 22-12Q14-7 5-11Z"/>',
+    fish: '<path fill-rule="evenodd" d="M-23 0Q-6-18 10-3L22-13V13L10 3Q-6 18-23 0ZM-12-5A3 3 0 1 0-12 1A3 3 0 1 0-12-5Z"/>',
+    spider: '<circle cy="6" r="9"/><circle cy="-6" r="5.500"/><path class="ln" style="stroke-width:3" d="M4-6L13-12L12-21M5-3L16-5L22-13M6 2L16 4L22 13M6 6L13 12L13 22"/><g transform="scale(-1 1)"><path class="ln" style="stroke-width:3" d="M4-6L13-12L12-21M5-3L16-5L22-13M6 2L16 4L22 13M6 6L13 12L13 22"/></g>',
+    paw: '<path d="M0-1C8-1 15 8 14 15C13 22 5 19 0 19C-5 19-13 22-14 15C-15 8-8-1 0-1Z"/><ellipse cx="-17" cy="-3" rx="4.500" ry="6.500" transform="rotate(-25 -17 -3)"/><ellipse cx="-7" cy="-14" rx="4.500" ry="6.500" transform="rotate(-8 -7 -14)"/><ellipse cx="7" cy="-14" rx="4.500" ry="6.500" transform="rotate(8 7 -14)"/><ellipse cx="17" cy="-3" rx="4.500" ry="6.500" transform="rotate(25 17 -3)"/>',
+    leaf: '<path fill-rule="evenodd" d="M19-21C-9-21-21-6-14 11L-21 19L-17 23L-10 15C8 19 21 5 19-21ZM-9 8L9-13L11-11L-6 11Z"/>',
+    flower: '<g transform="rotate(0)"><circle cy="-13" r="7.500"/></g><g transform="rotate(72)"><circle cy="-13" r="7.500"/></g><g transform="rotate(144)"><circle cy="-13" r="7.500"/></g><g transform="rotate(216)"><circle cy="-13" r="7.500"/></g><g transform="rotate(288)"><circle cy="-13" r="7.500"/></g><circle r="4"/>',
+    wheat: '<path class="ln" style="stroke-width:3" d="M0 22V-8"/><ellipse cy="-17" rx="4" ry="7"/><ellipse cx="8" cy="-9" rx="3.600" ry="7" transform="rotate(35 8 -9)"/><ellipse cx="8" cy="1" rx="3.600" ry="7" transform="rotate(35 8 1)"/><ellipse cx="8" cy="11" rx="3.600" ry="7" transform="rotate(35 8 11)"/><g transform="scale(-1 1)"><ellipse cx="8" cy="-9" rx="3.600" ry="7" transform="rotate(35 8 -9)"/><ellipse cx="8" cy="1" rx="3.600" ry="7" transform="rotate(35 8 1)"/><ellipse cx="8" cy="11" rx="3.600" ry="7" transform="rotate(35 8 11)"/></g>',
+    gem: '<path fill-rule="evenodd" d="M-12-19H12L23-6L0 22L-23-6ZM-8-4L0 12L8-4Z"/>',
+    chalice: '<path d="M-14-22H14C14-7 9 0 3 2V14H11V21H-11V14H-3V2C-9 0-14-7-14-22Z"/>',
+    scales: '<path class="ln" style="stroke-width:4" d="M0-21V19M-9 20H9M-17-14H17"/><path class="ln" style="stroke-width:2" d="M-17-14L-23 3M-17-14L-11 3M17-14L23 3M17-14L11 3"/><path d="M-25 3H-9A8 8 0 0 1-25 3ZM9 3H25A8 8 0 0 1 9 3Z"/>',
+    book: '<path d="M-23-15Q-10-20-2-13V18Q-10 11-23 15ZM23-15Q10-20 2-13V18Q10 11 23 15Z"/>',
+    gear: '<g transform="rotate(0)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(45)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(90)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(135)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(180)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(225)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(270)"><path d="M-4-22H4L5-12H-5Z"/></g><g transform="rotate(315)"><path d="M-4-22H4L5-12H-5Z"/></g><circle class="ln" style="stroke-width:7" r="11"/>',
+    hourglass: '<path d="M-16-23H16V-17H-16ZM-16 17H16V23H-16ZM-12-14H12Q11-4 2 0Q11 4 12 14H-12Q-11 4-2 0Q-11-4-12-14Z"/>',
+    horseshoe: '<path class="ln" style="stroke-width:8" d="M-11 18Q-25-19 0-19Q25-19 11 18"/>'
+  };
+  var SIGN_NAMES = {
+    sun: 'Солнце', crown: 'Корона', tower: 'Башня', sword: 'Меч', star: 'Звезда', moon: 'Месяц', tree: 'Дерево', wave: 'Волны',
+    claw: 'Когти', eclipse: 'Затмение', flame: 'Пламя', drop: 'Капля', snow: 'Снежинка', bolt: 'Молния', mountain: 'Горы', shield: 'Щит',
+    swords: 'Скрещённые мечи', axe: 'Секира', hammer: 'Молот', bow: 'Лук', trident: 'Трезубец', anchor: 'Якорь', ship: 'Корабль', key: 'Ключ',
+    eye: 'Глаз', hand: 'Ладонь', skull: 'Череп', wolf: 'Волк', bull: 'Бык', eagle: 'Орёл', snake: 'Змея', fish: 'Рыба',
+    spider: 'Паук', paw: 'Лапа', leaf: 'Лист', flower: 'Цветок', wheat: 'Колос', gem: 'Самоцвет', chalice: 'Кубок', scales: 'Весы',
+    book: 'Книга', gear: 'Шестерня', hourglass: 'Песочные часы', horseshoe: 'Подкова'
   };
   var SKULL = '<path d="M0-22C-15-22-21-11-20-1C-19 6-14 8-12 10V20H12V10C14 8 19 6 20-1C21-11 15-22 0-22Z" fill="#f2e2c4" stroke="#2b0b08" stroke-width="4" paint-order="stroke" stroke-linejoin="round"/>' +
     '<g fill="#2b0b08"><circle cx="-8" cy="-3" r="5.500"/><circle cx="8" cy="-3" r="5.500"/><path d="M0 3L-4 10H4ZM-5 14H-3V20H-5ZM3 14H5V20H3Z"/></g>';
@@ -287,7 +330,7 @@
   }
 
   Object.assign(App, {
-    layerType: typeOf, layerIcon: icon, layerCenter: center, signs: Object.keys(SIGNS), signSvg: signSvg, questStatus: STATUS,
+    layerType: typeOf, layerIcon: icon, layerCenter: center, signs: Object.keys(SIGNS), signNames: SIGN_NAMES, signSvg: signSvg, questStatus: STATUS,
     onRender: render, onFocus: function (a, b) { showLands([a, b]); },
     onToggle: function (kind) {
       render();

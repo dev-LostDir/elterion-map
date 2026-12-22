@@ -516,7 +516,7 @@
     h += '<label>Кто видит</label><select id="ed-who">' + options([['master', 'Только мастер'], ['all', 'Все игроки']], o.hidden ? 'master' : 'all') + '</select>';
     if (k === 'faction') {
       h += '<label>Цвет</label><input type="color" id="ed-color" value="' + esc(o.color || '#d8a52a') + '"><label>Знак на знамени</label><div class="signs">' +
-        App.signs.map(function (s) { return '<button type="button" class="sign' + (s === o.sign ? ' active' : '') + '" data-act="sign" data-id="' + s + '" aria-label="Знак ' + s + '">' + App.signSvg(s) + '</button>'; }).join('') + '</div>';
+        App.signs.map(function (s) { return '<button type="button" class="sign' + (s === o.sign ? ' active' : '') + '" data-act="sign" data-id="' + s + '" title="' + App.signNames[s] + '" aria-label="' + App.signNames[s] + '" aria-pressed="' + (s === o.sign) + '">' + App.signSvg(s) + '</button>'; }).join('') + '</div>';
       h += '<label>Знамёна</label><p class="hint">' + (n ? 'Стоит: ' + n + '. Их можно перетаскивать, правый клик убирает знамя.' : 'Пока одно, посередине земель. Его можно перетащить.') + '</p>' +
         '<div class="row"><button class="btn secondary" data-act="flags">' + (n ? 'Добавить знамёна' : 'Расставить знамёна') + '</button></div>';
     }
