@@ -627,3 +627,11 @@ html.intro-out #path-panel { transition: opacity 0.8s; }
 .intro-roll i { position: absolute; inset: 0; background:
   linear-gradient(270deg, rgba(27, 13, 4, 0.69), rgba(255, 240, 200, 0.22) 22%, rgba(255, 238, 192, 0.3) 34%, transparent 52%, rgba(27, 13, 4, 0.6) 82%, rgba(13, 5, 2, 0.88)),
   linear-gradient(180deg, rgba(36, 17, 5, 0.8), transparent 2.5%, transparent 97.5%, rgba(36, 17, 5, 0.8)); }
+
+/* ---------- Диск затмения на столе ---------- */
+#map .disc-glow, #map .disc-spot { pointer-events: none; }
+.disc-spot .disc-eclipse { fill: transparent; pointer-events: all; cursor: pointer; }
+.disc-spot .disc-dragon { fill: none; stroke: transparent; stroke-width: 170; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.disc-spot.lit .disc-dragon { pointer-events: stroke; touch-action: none; }
+.disc-spot.lit .disc-eclipse { cursor: inherit; }
+.drawing .disc-spot * { pointer-events: none !important; }
