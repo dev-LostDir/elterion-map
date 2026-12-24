@@ -11,6 +11,7 @@
   bookOn({
     dir: 'assets/book/', name: 'Книга алхимика', open: 'Открыть книгу алхимика',
     spot: [3000, -780], angle: 9.17, pic: [765, 1008], pivot: [434, 471], hit: 'M368 278H993V1084H368Z', ratio: 0.68,
+    strap: true, // ремешок: strap.webp поверх bare.webp, соскальзывает перед раскрытием
     left: [null, 'end', 'p2', 'p4', 'p6'], right: ['cover', 'p1', 'p3', 'p5', 'end'],
     alt: { end: 'Форзац со знаком луны', p1: 'Предисловие автора', p2: 'Раздел I, компоненты 1–30', p3: 'Раздел I, компоненты 31–45',
       p4: 'Раздел II, зельеварение', p5: 'Раздел III, алхимические изделия', p6: 'Заключение' }
@@ -63,6 +64,7 @@
   function url(n) { return 'url(' + DIR + n + '.webp)'; }
 
   // ---------- Окно ----------
+  var BODY = cfg.strap ? 'bare' : 'closed'; // книга в полёте
   var root, stage, dim, flyer, wrap, book, lens, prev, next, shut, hint, glassy;
   var W, H, w, h, cy, one, land;
   var at = 0, side = 1, mark = [1, FIRST], shift = 0, turn = null, busy = false, opened = false, peek = false, hinted = false;
@@ -73,14 +75,15 @@
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', cfg.name);
-    root.innerHTML = '<div class="dim"></div><div class="flyer"></div><div class="pages"></div><div class="lens"><canvas hidden></canvas></div><p class="hint" hidden></p>' +
+    root.innerHTML = '<div class="dim"></div><div class="flyer"><i></i></div><div class="pages"></div><div class="lens"><canvas hidden></canvas></div><p class="hint" hidden></p>' +
       '<button class="prev" aria-label="Предыдущая страница">‹</button><button class="next" aria-label="Следующая страница">›</button><button class="shut" aria-label="Закрыть книгу">✕</button>' +
       '<button class="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/><path class="no" d="M4 20.5L20.5 4"/></svg></button>' +
       '<div class="say" aria-live="polite"></div>';
     document.body.appendChild(root);
     var q = function (s) { return root.querySelector(s); };
     dim = q('.dim'); flyer = q('.flyer'); book = q('.pages'); lens = q('.lens'); prev = q('.prev'); next = q('.next'); shut = q('.shut'); hint = q('.hint');
-    flyer.style.backgroundImage = url('closed');
+    flyer.style.backgroundImage = url(BODY);
+    if (cfg.strap) flyer.firstChild.style.backgroundImage = url('strap');
     prev.onclick = function () { go(-1); };
     next.onclick = function () { go(1); };
     shut.onclick = close;
@@ -122,6 +125,12 @@
     flyer.style.transform = 'translate(' + land.dx * q + 'px,' + (land.dy * q + up) + 'px) rotate(' + ANGLE * (1 - q) + 'deg) scale(' +
       (1 + (land.sx - 1) * q) / land.big + ',' + (1 + (land.sy - 1) * q) / land.big + ')';
     dim.style.opacity = q;
+  }
+
+  function strap(q) { // 0 — застёгнут, 1 — соскользнул вниз
+    var i = flyer.firstChild;
+    i.style.transform = 'translateY(' + 62 * q + '%) rotate(' + 7 * q + 'deg)';
+    i.style.opacity = Math.min(1, (1 - q) * 2.5);
   }
 
   // ---------- Разворот ----------
@@ -285,12 +294,14 @@
     others(true);
     root.tabIndex = -1; root.focus();
     showGlass(); measure(); fly(0);
-    var s = mark[0], pics0 = load(['closed', 'cover', LEFT[s], RIGHT[s]]);
+    var s = mark[0], pics0 = load(['cover', LEFT[s], RIGHT[s]]);
     book.style.visibility = 'hidden';
-    await load(['closed']);
+    await load([BODY, cfg.strap && 'strap']);
+    strap(0);
     flyer.style.opacity = 1;
     spot.classList.add('away');
     await run(900, function (t) { fly(ease(t)); });
+    if (cfg.strap) await run(480, function (t) { strap(t * t); });
     await pics0;
     var draw = cover(s);
     draw(0); place(-w / 2);
@@ -322,6 +333,7 @@
     await run(850, function (t) { var q = ease(t); draw(1 - q); place(x0 + (-w / 2 - x0) * q); });
     await run(140, function (t) { flyer.style.opacity = t; });
     book.style.visibility = 'hidden';
+    if (cfg.strap) await run(380, function (t) { strap((1 - t) * (1 - t)); });
     await run(800, function (t) { fly(1 - ease(t)); });
     spot.classList.remove('away');
     root.style.display = 'none';

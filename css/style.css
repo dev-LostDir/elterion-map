@@ -563,10 +563,11 @@ canvas.mist { animation: mist 5s ease-in-out infinite; }
 .book-spot .over { pointer-events: none; }
 .drawing .book-spot .book-hit { pointer-events: none; }
 
-.book-box { --cloth: #173527; --cloth-lit: #24503a; --cloth-dark: #0c1d15; position: fixed; inset: 0; z-index: 3000; display: none; overflow: hidden; perspective: 2600px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
-.book-box.red { --cloth: #45170f; --cloth-lit: #6b2a1f; --cloth-dark: #220a06; }
+.book-box { --cloth: #1e3320; --cloth-lit: #35522f; --cloth-dark: #0f1c10; position: fixed; inset: 0; z-index: 3000; display: none; overflow: hidden; perspective: 2600px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+.book-box.red { --cloth: #35130d; --cloth-lit: #55221a; --cloth-dark: #1c0806; }
 .book-box .dim { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 45%, rgba(14, 9, 6, 0.74), rgba(6, 4, 3, 0.95)); }
 .book-box .flyer { position: absolute; opacity: 0; background-size: 100% 100%; transform-origin: 56.76% 46.7%; pointer-events: none; }
+.book-box .flyer i { position: absolute; inset: 0; background-size: 100% 100%; transform-origin: 56% 48%; }
 .book-box .pages { position: absolute; transform-style: preserve-3d; }
 .book-box .side { position: absolute; top: 0; left: 0; width: 50%; height: 100%; background-size: 100% 100%; }
 .book-box .side.right { left: 50%; }
