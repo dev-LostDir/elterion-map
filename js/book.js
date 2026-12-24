@@ -19,9 +19,11 @@
     dir: 'assets/legends/', name: 'Книга легенд', open: 'Открыть книгу легенд', look: 'red',
     spot: [1560, 3860], angle: -11.46, pic: [740, 976], pivot: [420, 456], hit: 'M379 292H984V1072H379Z', ratio: 0.735,
     over: ['candle', 1034, 948, 90, 150], // край подсвечника, который стоит поверх книги
-    left: [null, 'p1', 'p3'], right: ['cover', 'p2', 'p4'],
-    live: { p1: '1', p3: '3', p3b: '3b' }, // страницы, которые оживают по нажатию (js/alive.js); p3b открывается ударом меча на p3
-    alt: { p1: 'Великая Мать Оре', p2: 'Легенда о Великой Матери Оре', p3: 'Хакунэ Сэйдзин', p3b: 'Хакунэ Сэйдзин рассекает землю', p4: 'Легенда о Хакунэ Сэйдзине' }
+    left: [null, 'p1', 'p3', 'p5'], right: ['cover', 'p2', 'p4', 'p6'],
+    live: { p1: '1', p3: '3', p3b: '3b', p5: '5' }, // страницы, которые оживают по нажатию (js/alive.js); p3b открывается ударом меча на p3
+    more: { p5: ['d5'] }, // кольца, которые вращаются за совой
+    alt: { p1: 'Великая Мать Оре', p2: 'Легенда о Великой Матери Оре', p3: 'Хакунэ Сэйдзин', p3b: 'Хакунэ Сэйдзин рассекает землю', p4: 'Легенда о Хакунэ Сэйдзине',
+      p5: 'Ильварра, Дух Зимы', p6: 'Предание о Духе Зимы' }
   });
 
   function bookOn(cfg) {
@@ -352,16 +354,16 @@
   function alive() {
     var c = document.createElement('canvas'), files = {}, names = Object.keys(cfg.live), ok = false, going = false, last = 0;
     c.className = 'alive'; c.hidden = true; c.width = c.height = 1;
-    names.forEach(function (n) { files[n] = [n, 'a' + cfg.live[n], 'b' + cfg.live[n], 'c' + cfg.live[n]].map(function (f) { return DIR + f + '.webp'; }); });
+    names.forEach(function (n) { files[n] = [n, 'a' + cfg.live[n], 'b' + cfg.live[n], 'c' + cfg.live[n]].concat((cfg.more || {})[n] || []).map(function (f) { return DIR + f + '.webp'; }); });
     var engine = window.Alive && window.Alive(c, files, names), glassC = lens.querySelector('canvas'), ink = glassC.getContext('2d');
-    var s = { canvas: c, page: null, hover: false, awake: false, t: 0, on: 0, mist: 0, cut: -1 };
+    var s = { canvas: c, page: null, hover: false, awake: false, t: 0, on: 0, mist: 0, cut: -1, spin: 0 };
     s.size = function () {
       var k = Math.min(window.devicePixelRatio || 1, 1600 / h);
       c.width = Math.round(w * k); c.height = Math.round(h * k);
     };
     s.turnTo = function (page) { // другая страница снова обычная
       if (page === s.page) return;
-      s.page = page; s.awake = false; s.on = s.mist = 0; s.cut = -1; c.hidden = true;
+      s.page = page; s.awake = false; s.on = s.mist = s.spin = 0; s.cut = -1; c.hidden = true;
     };
     s.wake = function () { if (!going && ok) { going = true; last = performance.now(); requestAnimationFrame(frame); } };
     s.can = function (p) { // что будет, если нажать здесь
@@ -384,6 +386,7 @@
       if (!cfg.live[s.page]) return;
       s.t = calm ? 2 : s.t + dt;
       s.on += ((s.awake ? 1 : 0) - s.on) * (1 - Math.exp(-dt * 2.2));
+      if (!calm) s.spin += dt * s.on * 0.16;
       s.mist += ((s.hover && !s.awake ? 1 : 0) - s.mist) * (1 - Math.exp(-dt * 3.5));
       if (s.cut >= 0) s.cut = calm ? 1 : Math.min(1, s.cut + dt / 2.3);
       var show = s.awake || s.mist > 0.004, z = zoom && zoom.pic === s.page && show;

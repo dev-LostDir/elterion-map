@@ -2,7 +2,7 @@
 window.Alive = (function () {
   var HEAD = `#version 300 es
 precision highp float;
-uniform sampler2D P,A,B,C;uniform vec2 R;uniform float T,ON,MIST,U;uniform vec4 Z;out vec4 O;
+uniform sampler2D P,A,B,C,D;uniform vec2 R;uniform float T,ON,MIST,U,SPIN;uniform vec4 Z;out vec4 O;
 float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return .5*ns(p)+.27*ns(p*2.1+7.)+.15*ns(p*4.3+3.)+.08*ns(p*8.7);}
@@ -10,10 +10,60 @@ float star(vec2 d,float s){vec2 a=abs(d)/s;float c=exp(-a.x*3.)*exp(-a.y*30.)+ex
 const vec2 S=vec2(1176,1600);
 `;
   var BODY = `
+#if K==4
+const vec2 DC=vec2(588,668.68);
+float wing(float t){return .10*sin(t*1.3);}
+vec2 fl(vec2 g,float dn,float st){ // снежинка в клетке: x — сама, y — её тень
+  vec2 i=floor(g),f=fract(g)-.5;float h=h2(i+.5);if(h>dn)return vec2(0);
+  float r=mix(.07,.19,h2(i+7.3)),m=.5-r;vec2 o=vec2(h2(i+3.1),h2(i+9.7))*2.-1.;o*=vec2(max(m-r*st,.0),m)*.85;vec2 e=(f-o)/vec2(st,1);
+  float l=length(e);return vec2(smoothstep(r,r*.35,l),smoothstep(r*1.9,r*.5,length((f-o-vec2(.02,.05))/vec2(st,1))))*(.6+.4*h2(i+1.9));}
+vec2 over(vec2 a,vec2 b){return a+b-a*b;}
+vec2 storm(vec2 p){
+  vec2 r=vec2(0);
+  // косой снег с порывами
+    float an=.52+.10*sin(T*.45)+.05*sin(T*1.1);vec2 w=vec2(-cos(an),sin(an)),n=vec2(-w.y,w.x);float gu=60.*sin(T*.9)+34.*sin(T*2.1+1.);
+    vec2 q=vec2(dot(p,w),dot(p,n));
+    r=over(r,fl(vec2(q.x-T*300.-gu,q.y+5.*sin(T*2.+q.x*.01))/vec2(46,24),.62,2.0*.52)*.75);
+    r=over(r,fl(vec2(q.x-T*470.-gu*1.5,q.y+9.*sin(T*1.7+q.x*.008))/vec2(84,40)+17.3,.55,2.3*.48)*.9);
+    r=over(r,fl(vec2(q.x-T*720.-gu*2.2,q.y+14.*sin(T*1.4+q.x*.006))/vec2(170,72)+41.7,.42,2.6*.42));
+    r=over(r,fl(vec2(q.x-T*1050.-gu*3.,q.y)/vec2(380,150)+83.1,.22,3.*.40)*.8);
+  return r;}
+float veil(vec2 p){ // снежная пелена, которую несёт ветром
+  vec2 w=vec2(-.86,.5),q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x)));return smoothstep(.42,.85,fb(vec2(q.x*.0028-T*.95,q.y*.011+.6*ns(vec2(q.x*.004-T*.5,3)))))*(.75+.35*sin(T*.9));}
+vec2 shed(vec2 p){ // снег, который сыплется с крыльев
+  vec2 r=vec2(0);float pf=.55+.15*sin(T*.8);
+  for(int k=0;k<4;k++){float f=float(k),c=13.+8.*f,v=95.+46.*f;vec2 g=vec2(p.x+(5.+3.*f)*sin(T*(1.1+.2*f)+p.y*.018+f*2.),p.y-T*v)/c+f*23.7;
+    vec2 ce=(floor(g)+.5-f*23.7)*c;ce.y+=T*v;float d=texture(B,ce/S).r;r=over(r,fl(g,d*pf*(1.7-.2*f),1.)*smoothstep(.02,.3,d));}
+  return r;}
+float halo(vec2 d){return exp(-dot(d,d)/5200.);}
+void owl(vec2 p,vec2 q,vec2 dd,inout vec3 col,inout vec3 L){
+  vec2 o=p-DC;float l=length(o),wh=smoothstep(403.4,404.6,l),an=mix(SPIN*-1.25,SPIN,wh),cs=cos(an),sn=sin(an);
+  vec2 u=vec2(cs*o.x+sn*o.y,-sn*o.x+cs*o.y);vec3 rg=texture(D,(u+456.)/912.,-.5).rgb;
+  vec4 m=texture(C,q/S);float vis=m.g*smoothstep(.0,.35,ON);col=mix(col,rg,vis);
+  float rd=clamp((rg.r-rg.g-.18)*3.,0.,1.)*vis*(1.-wh);
+  col*=mix(vec3(1),vec3(.80,.865,.95),ON);
+  float pu=.9+.1*sin(T*1.7);vec2 e1=p-vec2(532,453),e2=p-vec2(644.3,453),e3=p-vec2(588.3,393);
+  col=mix(col,vec3(1.,.24,.10),rd*ON*(.6+.4*ns(vec2(l*.03,T*1.3))));L+=rd*vec3(.9,.18,.05)*(.6+.35*sin(T*2.+atan(o.y,o.x)*5.)); // руны тлеют
+  float b2=texture(B,p/S).g;
+  // пелена, метель и снег с крыльев
+  float ve=veil(p)*ON*(1.-.55*smoothstep(1300.,1360.,p.y));col=mix(col,vec3(.90,.95,1),ve*.5);
+  float be=texture(B,p/S).r*(1.-.92*smoothstep(.3,.7,b2)),pw=be*(.90+.15*sin(T*.8))*smoothstep(.40,.80,ns(vec2(p.x*.085+.7*sin(T*.9+p.y*.012),p.y*.011-T*1.5))*.62+ns(vec2(p.x*.21,p.y*.024-T*2.6))*.38)*ON;
+  pw=min(pw*1.15,.8);col=mix(col,vec3(.93,.965,1),pw);
+  vec2 s=over(storm(p),shed(p))*ON;vec3 fc=vec3(.985,.995,1);
+  col=mix(col,vec3(.30,.42,.60),clamp(s.y-s.x,0.,1.)*.42);col=mix(col,fc,s.x*.97);
+  // глаза и ромб
+  vec2 cu=q/S;float gl=textureLod(C,cu,3.).r*1.3+textureLod(C,cu,4.6).r*2.1+textureLod(C,cu,5.8).r*2.6;
+  L+=(m.r*3.2+gl*pu)*vec3(.95,1.,1.08);
+  L+=(halo(e1)+halo(e2)+.55*halo(e3))*.42*pu*vec3(.86,.95,1.1);
+  L+=(star(e1,150.+16.*sin(T*2.3))+star(e2,150.+16.*sin(T*2.3+.6))+.8*star(e3,125.+14.*sin(T*1.9+2.)))*1.25*vec3(.95,1,1.1);
+}
+#endif
 vec3 page(vec2 p){
   vec2 uv=p/S;vec3 a=texture(A,uv).rgb,b=texture(B,uv).rgb,c=texture(C,uv).rgb;
   vec2 d=(a.rg*255.-128.)/255.*40.;float ph=a.b*4.,s;vec3 L=vec3(0);vec2 q=p;
-#if K==3
+#if K==4
+  s=wing(T);
+#elif K==3
   float g=.8+.2*sin(T*.9)+.15*sin(T*2.3);s=g*(.3+.5*sin(T*4.6-ph*2.3)+.22*sin(T*7.9-ph*4.1+1.));
 #else
   s=.75*sin(T*1.7-ph*1.9)+.25*sin(T*2.9-ph*2.7+.7);
@@ -31,6 +81,9 @@ vec3 page(vec2 p){
   q-=ON*b.g*vec2(8.*sin(T*.75+p.y*.013),3.5*sin(T*1.1+p.x*.011));
 #endif
   vec3 col=texture(P,q/S,-.6).rgb;
+#if K==4
+  owl(p,q,d,col,L);
+#endif
 #if K==1
   vec2 v=vec2(p.y<375.?10.:0.,34);float f1=fract(T*.55),f2=fract(T*.55+.5);
   vec3 w=mix(texture(P,(p-v*(f1-.5))/S,-.6).rgb,texture(P,(p-v*(f2-.5))/S,-.6).rgb,abs(f1*2.-1.));
@@ -39,7 +92,9 @@ vec3 page(vec2 p){
   col+=ON*.35*exp(-dot((p-vec2(232,500))/vec2(48,16),(p-vec2(232,500))/vec2(48,16)))*fb(vec2(p.x*.05,p.y*.05+T*.8));
 #endif
   float sil=smoothstep(.25,.75,b.b);
+#if K!=4
   col*=mix(vec3(1),vec3(.90,.88,.88),ON);
+#endif
 #if K==1
   vec2 r=p-vec2(768,493);float l=length(r),pu=.8+.2*sin(T*1.5);vec2 n=r/max(l,1.);
   float ray=smoothstep(.35,.85,ns(n*7.+T*.13)*.6+ns(n*17.-T*.09)*.4);
@@ -97,11 +152,11 @@ void main(){
 void main(){vec2 p=Z.xy+vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*Z.zw;if(p.x<0.||p.y<0.||p.x>S.x||p.y>S.y){O=vec4(0);return;}O=vec4(page(p),1);}
 #endif
 `;
-  // files: { p1: [страница, a, b, c], p3: …, p3b: … }
+  // files: { p1: [страница, a, b, c], p3: …, p3b: …, p5: [страница, a, b, c, кольца] }
   return function (canvas, files, names) {
     var gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
     if (!gl) return null;
-    var K = { p1: 1, p3: 2, p3b: 3 }, set = {}, lost = false, WHOLE = [0, 0, 1176, 1600];
+    var K = { p1: 1, p3: 2, p3b: 3, p5: 4 }, set = {}, lost = false, WHOLE = [0, 0, 1176, 1600];
     canvas.addEventListener('webglcontextlost', function () { lost = true; });
     var quick = gl.getExtension('KHR_parallel_shader_compile'); // собирать программы, не подвешивая страницу
     names.forEach(function (name) {
@@ -119,8 +174,8 @@ void main(){vec2 p=Z.xy+vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*Z.zw;if(p.x<0.
           if (quick && !gl.getProgramParameter(o.pr, quick.COMPLETION_STATUS_KHR)) return setTimeout(look, 40);
           if (!gl.getProgramParameter(o.pr, gl.LINK_STATUS)) return no(new Error(gl.getProgramInfoLog(o.pr) || 'WebGL'));
           gl.useProgram(o.pr);
-          ['R', 'T', 'ON', 'MIST', 'U', 'Z'].forEach(function (n) { o.u[n] = gl.getUniformLocation(o.pr, n); });
-          'PABC'.split('').forEach(function (n, i) { gl.uniform1i(gl.getUniformLocation(o.pr, n), i); });
+          ['R', 'T', 'ON', 'MIST', 'U', 'Z', 'SPIN'].forEach(function (n) { o.u[n] = gl.getUniformLocation(o.pr, n); });
+          'PABCD'.split('').forEach(function (n, i) { gl.uniform1i(gl.getUniformLocation(o.pr, n), i); });
           ok();
         })();
       });
@@ -139,19 +194,19 @@ void main(){vec2 p=Z.xy+vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*Z.zw;if(p.x<0.
       var o = set[name]; gl.useProgram(o.pr);
       o.tx.forEach(function (t, i) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
       gl.activeTexture(gl.TEXTURE0);
-      gl.uniform2f(o.u.R, W, H); gl.uniform1f(o.u.T, s.t); gl.uniform1f(o.u.ON, on); gl.uniform1f(o.u.MIST, s.mist); gl.uniform1f(o.u.U, cut); gl.uniform4fv(o.u.Z, area);
+      gl.uniform2f(o.u.R, W, H); gl.uniform1f(o.u.T, s.t); gl.uniform1f(o.u.ON, on); gl.uniform1f(o.u.MIST, s.mist); gl.uniform1f(o.u.U, cut); gl.uniform4fv(o.u.Z, area); gl.uniform1f(o.u.SPIN, s.spin || 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     return {
       ready: Promise.all(names.map(function (n) { return Promise.all([built(set[n])].concat(files[n].map(function (f, i) { return texture(set[n], f, i); }))); })),
       lost: function () { return lost; },
-      // s: t — секунды, on — сила оживания 0…1, mist — дымка 0…1, cut — удар мечом (меньше 0 — ещё не было, 1 — закончен).
+      // s: t — секунды, on — сила оживания 0…1, mist — дымка 0…1, cut — удар мечом (меньше 0 — ещё не было, 1 — закончен), spin — поворот колец за совой.
       // W, H, area — нарисовать в левом нижнем углу холста только кусок страницы, для лупы.
       draw: function (page, s, W, H, area) {
         W = W || canvas.width; H = H || canvas.height; area = area || WHOLE;
         gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        if (page === 'p1') return pass('p1', s, s.on, -1, W, H, area);
+        if (page === 'p1' || page === 'p5') return pass(page, s, s.on, -1, W, H, area);
         if (s.cut >= 0) pass('p3b', s, 1, -1, W, H, area);
         if (s.cut < 1) pass('p3', s, s.on, s.cut, W, H, area);
       }
