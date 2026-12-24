@@ -1,32 +1,48 @@
-/* Книга алхимика: лежит на столе над картой, по нажатию поднимается и раскрывается. Листается за уголок, мелкий текст читается лупой. */
+/* Книги на столе: алхимика над картой и легенд под ней. По нажатию книга поднимается и раскрывается. Листается за уголок, мелкий текст читается лупой. */
 (function () {
   'use strict';
   var App = window.ElterionApp;
   if (!App || !App.map) return;
-  var map = App.map, DIR = 'assets/book/';
+  var map = App.map;
+  var glass = true; // лупа включена: одна настройка на обе книги, до обновления страницы
 
-  // Развороты: 0 — книга закрыта, дальше пары страниц. Чтобы добавить страницы, допиши их парами.
-  var LEFT = [null, 'end', 'p2', 'p4', 'p6'];
-  var RIGHT = ['cover', 'p1', 'p3', 'p5', 'end'];
-  var LAST = LEFT.length - 1;
-  var ALT = { end: 'Форзац со знаком луны', p1: 'Предисловие автора', p2: 'Раздел I, компоненты 1–30', p3: 'Раздел I, компоненты 31–45',
-    p4: 'Раздел II, зельеварение', p5: 'Раздел III, алхимические изделия', p6: 'Заключение' };
+  // Развороты: 0 — книга закрыта, дальше пары страниц. Чтобы добавить страницы, допиши их парами в left и right.
+  // spot — середина книги на карте, angle — наклон, pic и pivot — размер closed.webp на карте и точка поворота в ней, ratio — ширина страницы к высоте.
+  bookOn({
+    dir: 'assets/book/', name: 'Книга алхимика', open: 'Открыть книгу алхимика',
+    spot: [3000, -780], angle: 9.17, pic: [765, 1008], pivot: [434, 471], hit: 'M368 278H993V1084H368Z', ratio: 0.68,
+    left: [null, 'end', 'p2', 'p4', 'p6'], right: ['cover', 'p1', 'p3', 'p5', 'end'],
+    alt: { end: 'Форзац со знаком луны', p1: 'Предисловие автора', p2: 'Раздел I, компоненты 1–30', p3: 'Раздел I, компоненты 31–45',
+      p4: 'Раздел II, зельеварение', p5: 'Раздел III, алхимические изделия', p6: 'Заключение' }
+  });
+  bookOn({
+    dir: 'assets/legends/', name: 'Книга легенд', open: 'Открыть книгу легенд', look: 'red',
+    spot: [1560, 3860], angle: -11.46, pic: [740, 976], pivot: [420, 456], hit: 'M379 292H984V1072H379Z', ratio: 0.735,
+    over: ['candle', 1034, 948, 90, 150], // край подсвечника, который стоит поверх книги
+    left: [null, 'p1', 'p3'], right: ['cover', 'p2', 'p4'],
+    live: { p1: '1', p3: '3', p3b: '3b' }, // страницы, которые оживают по нажатию (js/alive.js); p3b открывается ударом меча на p3
+    alt: { p1: 'Великая Мать Оре', p2: 'Легенда о Великой Матери Оре', p3: 'Хакунэ Сэйдзин', p3b: 'Хакунэ Сэйдзин рассекает землю', p4: 'Легенда о Хакунэ Сэйдзине' }
+  });
+
+  function bookOn(cfg) {
+  var DIR = cfg.dir, LEFT = cfg.left, RIGHT = cfg.right, LAST = LEFT.length - 1, ALT = cfg.alt, RATIO = cfg.ratio;
+  var FIRST = LEFT[1] === 'end' ? 1 : 0, FINAL = RIGHT[LAST] === 'end' ? 0 : 1; // с какой половины начинать и какой заканчивать на узком экране
+  var SPOT = cfg.spot, ANGLE = cfg.angle, PIC = cfg.pic, PIVOT = cfg.pivot;
 
   // ---------- Книга на столе ----------
-  var SPOT = [3000, -780], ANGLE = 9.17;   // середина книги на карте и наклон
-  var PIC = [765, 1008], PIVOT = [434, 471]; // размер картинки closed.webp на карте и точка поворота в ней
   var spot = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   spot.setAttribute('viewBox', '0 0 1400 1400');
   spot.setAttribute('class', 'book-spot');
   spot.innerHTML = '<g transform="rotate(' + ANGLE + ' 700 700)"><image href="' + DIR + 'closed.webp" x="' + (700 - PIVOT[0]) + '" y="' + (700 - PIVOT[1]) +
-    '" width="' + PIC[0] + '" height="' + PIC[1] + '"/><path class="book-hit" tabindex="0" role="button" aria-label="Открыть книгу алхимика" d="M368 278H993V1084H368Z"/></g>';
+    '" width="' + PIC[0] + '" height="' + PIC[1] + '"/><path class="book-hit" tabindex="0" role="button" aria-label="' + cfg.open + '" d="' + cfg.hit + '"/></g>' +
+    (cfg.over ? '<image class="over" href="' + DIR + cfg.over[0] + '.webp" x="' + cfg.over[1] + '" y="' + cfg.over[2] + '" width="' + cfg.over[3] + '" height="' + cfg.over[4] + '"/>' : '');
   var layer = L.svgOverlay(spot, L.latLngBounds(App.toLL(SPOT[0] - 700, SPOT[1] + 700), App.toLL(SPOT[0] + 700, SPOT[1] - 700)),
     { pane: 'props', interactive: true, bubblingMouseEvents: false }).addTo(map);
   var hit = spot.querySelector('.book-hit');
   var byKey = false; // открыли клавишей: после закрытия вернуть фокус на книгу
   layer.on('click', function () { byKey = false; open(); });
   hit.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); byKey = true; open(); } });
-  hit.addEventListener('pointerenter', function () { load(['cover', 'end', 'p1']); });
+  hit.addEventListener('pointerenter', function () { load(['cover', LEFT[1], RIGHT[1]]); });
 
   // ---------- Картинки: грузятся, только когда книгу трогают ----------
   var pics = {};
@@ -45,18 +61,19 @@
   function url(n) { return 'url(' + DIR + n + '.webp)'; }
 
   // ---------- Окно ----------
-  var root, stage, dim, flyer, wrap, book, lens, prev, next, shut, hint;
+  var root, stage, dim, flyer, wrap, book, lens, prev, next, shut, hint, glassy;
   var W, H, w, h, cy, one, land;
-  var at = 0, side = 1, mark = [1, 1], shift = 0, turn = null, busy = false, opened = false, peek = false, hinted = false;
+  var at = 0, side = 1, mark = [1, FIRST], shift = 0, turn = null, busy = false, opened = false, peek = false, hinted = false;
 
   function build() {
     root = document.createElement('div');
-    root.id = 'book';
+    root.className = 'book-box' + (cfg.look ? ' ' + cfg.look : '');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', 'Книга алхимика');
-    root.innerHTML = '<div class="dim"></div><div class="flyer"></div><div class="pages"></div><div class="lens"></div><p class="hint" hidden></p>' +
+    root.setAttribute('aria-label', cfg.name);
+    root.innerHTML = '<div class="dim"></div><div class="flyer"></div><div class="pages"></div><div class="lens"><canvas hidden></canvas></div><p class="hint" hidden></p>' +
       '<button class="prev" aria-label="Предыдущая страница">‹</button><button class="next" aria-label="Следующая страница">›</button><button class="shut" aria-label="Закрыть книгу">✕</button>' +
+      '<button class="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/><path class="no" d="M4 20.5L20.5 4"/></svg></button>' +
       '<div class="say" aria-live="polite"></div>';
     document.body.appendChild(root);
     var q = function (s) { return root.querySelector(s); };
@@ -65,20 +82,28 @@
     prev.onclick = function () { go(-1); };
     next.onclick = function () { go(1); };
     shut.onclick = close;
+    glassy = q('.glass');
+    glassy.onclick = function () { glass = !glass; if (!glass) noLens(); showGlass(); };
     root.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', move);
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
-    root.addEventListener('pointerleave', function () { if (!grab) { noLens(); unpeek(); } });
+    root.addEventListener('pointerleave', function () { if (!grab) { noLens(); unpeek(); if (live) live.hover = false; } });
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  function showGlass() {
+    glassy.setAttribute('aria-pressed', glass);
+    glassy.setAttribute('aria-label', 'Лупа');
+    glassy.title = glass ? 'Выключить лупу' : 'Включить лупу';
   }
 
   function measure() {
     W = root.clientWidth; H = root.clientHeight;
     one = W < H * 0.95; // узкий экран: по одной странице
     cy = one ? (H - 56) / 2 : H / 2;
-    h = one ? Math.min((H - 56) * 0.94, W * 0.95 / 0.68) : Math.min(H * 0.93, W * 0.45 / 0.68);
-    w = h * 0.68;
+    h = one ? Math.min((H - 56) * 0.94, W * 0.95 / RATIO) : Math.min(H * 0.93, W * 0.45 / RATIO);
+    w = h * RATIO;
     book.style.cssText = 'width:' + 2 * w + 'px;height:' + h + 'px;left:' + (W / 2 - w) + 'px;top:' + (cy - h / 2) + 'px';
     // Где книга лежит сейчас на экране и куда ей лететь
     var r = map.getContainer().getBoundingClientRect(), a = map.latLngToContainerPoint(App.toLL(SPOT[0], SPOT[1]));
@@ -103,6 +128,7 @@
     e.className = cls;
     if (pic) e.style.backgroundImage = url(pic);
     parent.appendChild(e);
+    if (pic && live && live.page === pic) e.appendChild(live.canvas);
     return e;
   }
   function edges(n, d) { // видимая толщина стопки страниц
@@ -122,17 +148,18 @@
   function place(x) { shift = x; book.style.transform = 'translateX(' + x + 'px)'; }
   function still() {
     turn = null; peek = false;
+    if (live) live.turnTo(LEFT[at]);
     under(LEFT[at], RIGHT[at], at, at);
     place(home(at, side));
     buttons();
   }
-  function atEnd() { return at === LAST && (!one || !side); }
-  function atStart() { return at <= 1 && (!one || side === 1); }
+  function atEnd() { return at === LAST && (!one || side === FINAL); }
+  function atStart() { return at <= 1 && (!one || side === FIRST); }
   function buttons() {
     root.classList.toggle('open', opened);
     prev.disabled = atStart(); next.disabled = atEnd();
     if (!opened) return;
-    var t = (one ? [side ? RIGHT[at] : LEFT[at]] : [LEFT[at], RIGHT[at]]).map(function (n) { return ALT[n]; }).join('. ');
+    var t = (one ? [side ? RIGHT[at] : LEFT[at]] : [LEFT[at], RIGHT[at]]).map(function (n) { return ALT[live && live.page === n && live.cut >= 0 ? 'p3b' : n]; }).join('. ');
     var say = root.querySelector('.say');
     if (say.textContent !== t) say.textContent = t;
   }
@@ -233,7 +260,7 @@
     if (one && (d > 0 ? !side : side)) { // та же пара страниц, просто соседняя
       var a = shift, b = home(at, 1 - side);
       await run(380, function (t) { place(a + (b - a) * ease(t)); });
-      side = 1 - side; still();
+      side = 1 - side; if (live) live.turnTo(null); still();
     } else {
       var s = d > 0 ? at : at - 1;
       await load([RIGHT[s], LEFT[s + 1], RIGHT[s + 1]]);
@@ -255,7 +282,7 @@
     root.style.display = 'block';
     others(true);
     root.tabIndex = -1; root.focus();
-    measure(); fly(0);
+    showGlass(); measure(); fly(0);
     var s = mark[0], pics0 = load(['closed', 'cover', LEFT[s], RIGHT[s]]);
     book.style.visibility = 'hidden';
     await load(['closed']);
@@ -273,7 +300,8 @@
     at = s; side = mark[1]; opened = true; busy = false;
     still();
     shut.focus({ preventScroll: true });
-    load(LEFT.concat(RIGHT));
+    load(LEFT.concat(RIGHT)).then(function () { if (cfg.live && !live) live = alive(); });
+    if (live) live.wake();
     if (!hinted) {
       hinted = true;
       hint.textContent = window.matchMedia('(hover: none)').matches ? 'Задержи палец на странице, и появится лупа. Листай движением в сторону.' : 'Веди мышью по странице: лупа увеличит текст. Листай, потянув за уголок.';
@@ -297,6 +325,7 @@
     root.style.display = 'none';
     others(false);
     at = 0; busy = false;
+    if (live) live.turnTo(null);
     if (byKey) hit.focus({ preventScroll: true }); else document.activeElement.blur();
   }
 
@@ -313,17 +342,76 @@
     grab = null; noLens();
     if (busy && !turn) return;
     measure(); fly(1);
+    if (live) live.size();
     if (!busy) still();
   });
 
+  // ---------- Ожившие рисунки ----------
+  // Один холст на книгу. Он лежит поверх левой страницы и вместе с ней перелистывается; пока ничего не происходит, холст скрыт.
+  var live = null, zoom = null; // zoom — что сейчас под лупой, в точках страницы 1176×1600
+  function alive() {
+    var c = document.createElement('canvas'), files = {}, names = Object.keys(cfg.live), ok = false, going = false, last = 0;
+    c.className = 'alive'; c.hidden = true; c.width = c.height = 1;
+    names.forEach(function (n) { files[n] = [n, 'a' + cfg.live[n], 'b' + cfg.live[n], 'c' + cfg.live[n]].map(function (f) { return DIR + f + '.webp'; }); });
+    var engine = window.Alive && window.Alive(c, files, names), glassC = lens.querySelector('canvas'), ink = glassC.getContext('2d');
+    var s = { canvas: c, page: null, hover: false, awake: false, t: 0, on: 0, mist: 0, cut: -1 };
+    s.size = function () {
+      var k = Math.min(window.devicePixelRatio || 1, 1600 / h);
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+    };
+    s.turnTo = function (page) { // другая страница снова обычная
+      if (page === s.page) return;
+      s.page = page; s.awake = false; s.on = s.mist = 0; s.cut = -1; c.hidden = true;
+    };
+    s.wake = function () { if (!going && ok) { going = true; last = performance.now(); requestAnimationFrame(frame); } };
+    s.can = function (p) { // что будет, если нажать здесь
+      if (!ok || engine.lost() || !p.on || p.x > 0 || p.pic !== s.page || !cfg.live[s.page]) return '';
+      var x = (p.x + w) / w * 1176, y = p.y / h * 1600;
+      if (x < 40 || x > 1136 || y < 150 || y > 1320) return '';
+      if (!s.awake) return 'wake';
+      return s.page === 'p3' && s.cut < 0 && x > 525 && x < 652 && y > 700 && y < 1265 ? 'cut' : 'none';
+    };
+    s.press = function (p) {
+      var what = s.can(p);
+      if (what === 'wake') s.awake = true;
+      if (what === 'cut') { s.cut = 0; buttons(); }
+    };
+    function frame(now) {
+      if (root.style.display !== 'block' || engine.lost()) { going = false; c.hidden = true; return; }
+      requestAnimationFrame(frame);
+      var dt = Math.min(0.05, (now - last) / 1000), calm = App.calm && App.calm.matches;
+      last = now;
+      if (!cfg.live[s.page]) return;
+      s.t = calm ? 2 : s.t + dt;
+      s.on += ((s.awake ? 1 : 0) - s.on) * (1 - Math.exp(-dt * 2.2));
+      s.mist += ((s.hover && !s.awake ? 1 : 0) - s.mist) * (1 - Math.exp(-dt * 3.5));
+      if (s.cut >= 0) s.cut = calm ? 1 : Math.min(1, s.cut + dt / 2.3);
+      var show = s.awake || s.mist > 0.004, z = zoom && zoom.pic === s.page && show;
+      c.hidden = !show; glassC.hidden = !z;
+      if (!show) return;
+      if (z) { // кусок под лупой рисуется отдельно и крупно, поэтому не мылится
+        var n = Math.min(c.width, c.height, Math.round(zoom.size * (window.devicePixelRatio || 1)));
+        if (glassC.width !== n) glassC.width = glassC.height = n;
+        engine.draw(s.page, s, n, n, zoom.area);
+        ink.clearRect(0, 0, n, n);
+        ink.drawImage(c, 0, c.height - n, n, n, 0, 0, n, n);
+      }
+      engine.draw(s.page, s);
+    }
+    if (engine) engine.ready.then(function () { ok = true; s.size(); s.wake(); if (opened && !busy) still(); }, function (e) { console.warn('Рисунки в книге не ожили:', e); });
+    return s;
+  }
+
   // ---------- Лупа ----------
-  function noLens() { if (lens) lens.style.display = 'none'; }
+  function noLens() { zoom = null; if (lens) lens.style.display = 'none'; }
   function showLens(p, finger) {
-    if (!p.on || p.pic === 'end' || !p.pic) return noLens();
+    if (!glass || !p.on || p.pic === 'end' || !p.pic) return noLens();
     var m = Math.max(2.1, 1300 / h), u = p.x < 0 ? p.x + w : p.x, size = Math.min(290, W * 0.66), r = size / 2 - 7;
     var ly = finger ? Math.max(size / 2 + 4, p.sy - size * 0.72) : p.sy; // над пальцем, чтобы рука не закрывала
     lens.style.cssText = 'display:block;width:' + size + 'px;height:' + size + 'px;left:' + (finger ? clamp(p.sx, size / 2, W - size / 2) : p.sx) + 'px;top:' + ly + 'px;background-image:' + url(p.pic) +
       ';background-size:' + w * m + 'px ' + h * m + 'px;background-position:' + (r - u * m) + 'px ' + (r - p.y * m) + 'px';
+    var k = 1600 / h;
+    zoom = { pic: p.pic, size: 2 * r, area: [(u - r / m) * k, (p.y - r / m) * k, 2 * r / m * k, 2 * r / m * k] };
   }
 
   // ---------- Мышь и палец ----------
@@ -348,7 +436,7 @@
     var p = where(e);
     if (!grab) {
       if (busy || e.pointerType !== 'mouse') return;
-      if (e.target.closest('button')) { noLens(); unpeek(); return; }
+      if (e.target.closest('button')) { noLens(); unpeek(); if (live) live.hover = false; return; }
       // Край страницы свободен от лупы: там листают, а уголок сам приподнимается
       var d = p.x > 0 ? 1 : -1, edge = p.on && Math.abs(p.x) > w * 0.9 && can(d);
       var corner = edge && (p.y < h * 0.14 || p.y > h * 0.86) && ready(d) ? (p.y < h / 2 ? 'top' : 'low') + d : false;
@@ -361,7 +449,9 @@
           peek = corner;
         }
       }
-      root.style.cursor = edge ? 'pointer' : '';
+      var act = !edge && live ? live.can(p) : '';
+      if (live) live.hover = act === 'wake';
+      root.style.cursor = edge || act === 'wake' || act === 'cut' ? 'pointer' : '';
       if (edge) noLens(); else showLens(p, false);
       return;
     }
@@ -395,5 +485,7 @@
     if (g.moved) return;
     if (!g.on) { close(); return; } // нажатие мимо книги
     if (Math.abs(g.x) > w * 0.9) go(g.x > 0 ? 1 : -1, g.y < h / 2);
+    else if (live) live.press(g);
+  }
   }
 })();
