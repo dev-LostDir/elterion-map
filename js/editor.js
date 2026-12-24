@@ -34,6 +34,9 @@
     quest: { add: '+ Задание', fresh: 'Новое задание', obj: { status: 'new' } }
   };
 
+  // Личные заметки для персонажей бывают у регионов, мест и опасных зон.
+  function hasNotes(kind) { return !LAYERS[kind] || kind === 'danger'; }
+
   function updateBadge() {
     toggleBtn.querySelector('.name').textContent = active ? 'Закрыть редактор' : 'Редактор';
   }
@@ -112,7 +115,7 @@
       : kind === 'region'
       ? { kind: 'region', area: true, isNew: true, closed: false, points: [], obj: { name: '', type: 'Регион', color: '#f2cf6b', summary: '', description: '', details: [], hooks: [], draft: true }, secret: '', notes: {} }
       : { kind: 'place', isNew: true, placed: false, x: 0, y: 0, obj: { name: '', type: 'Город', kind: 'town', radius: 45, summary: '', description: '', details: [], hooks: [], draft: true }, secret: '', notes: {} };
-    if (!lay) Notes.players().forEach(function (p) { draft.notes[p.id] = ''; });
+    if (hasNotes(kind)) Notes.players().forEach(function (p) { draft.notes[p.id] = ''; });
     draft.was = stateOf(draft);
     App.setInteractive(false);
     map.getContainer().classList.add('drawing');
@@ -129,7 +132,7 @@
     }
     draft.secret = Notes.secret(obj.id);
     draft.notes = {};
-    if (!draft.layer) Notes.players().forEach(function (p) { draft.notes[p.id] = Notes.get(p.id, obj.id); });
+    if (hasNotes(draft.kind)) Notes.players().forEach(function (p) { draft.notes[p.id] = Notes.get(p.id, obj.id); });
     App.draftId = obj.id;
     App.setInteractive(false);
     map.getContainer().classList.add('drawing');
@@ -469,6 +472,14 @@
     panel.innerHTML = h;
   }
 
+  function noteFields() {
+    var h = '';
+    Notes.players().forEach(function (p) {
+      if (draft.notes[p.id] === undefined) return;
+      h += '<label>Заметки для ' + esc(p.name) + '</label><textarea id="ed-note-' + esc(p.id) + '">' + esc(draft.notes[p.id]) + '</textarea>';
+    });
+    return h;
+  }
   function formHtml() {
     var o = draft.obj, isReg = draft.kind === 'region';
     var h = '<p class="hint"><b>' + (draft.isNew ? (isReg ? 'Новый регион' : 'Новое место') : 'Правка: ' + esc(o.name)) + '</b></p>';
@@ -492,10 +503,7 @@
     h += '<label>Примечательное (по строке на пункт)</label><textarea id="ed-details">' + esc((o.details || []).join('\n')) + '</textarea>';
     h += '<label>Зацепки для приключений (по строке)</label><textarea id="ed-hooks">' + esc((o.hooks || []).join('\n')) + '</textarea>';
     h += '<label>Секрет мастера (игроки не видят)</label><textarea id="ed-secret">' + esc(draft.secret) + '</textarea>';
-    Notes.players().forEach(function (p) {
-      if (draft.notes[p.id] === undefined) return;
-      h += '<label>Заметки для ' + esc(p.name) + '</label><textarea id="ed-note-' + esc(p.id) + '">' + esc(draft.notes[p.id]) + '</textarea>';
-    });
+    h += noteFields();
     h += '<label class="check"><input type="checkbox" id="ed-draft"' + (o.draft ? ' checked' : '') + '> Черновое описание</label>';
     h += '<label class="check"><input type="checkbox" id="ed-hidden"' + (o.hidden ? ' checked' : '') + '> Скрыть от игроков</label>';
     h += '<div class="row"><button class="btn" data-act="save">Сохранить</button>' +
@@ -524,7 +532,7 @@
     }
     h += '<label>Кратко (видно при наведении)</label><textarea id="ed-summary">' + esc(o.summary) + '</textarea>';
     h += '<label>Описание</label><textarea id="ed-desc" rows="4">' + esc(o.description) + '</textarea>';
-    h += '<label>Секрет мастера (игроки не видят)</label><textarea id="ed-secret">' + esc(draft.secret) + '</textarea>';
+    h += '<label>Секрет мастера (игроки не видят)</label><textarea id="ed-secret">' + esc(draft.secret) + '</textarea>' + noteFields();
     return h + '<div class="row"><button class="btn" data-act="save">Сохранить</button>' +
       (draft.isNew ? '' : '<button class="btn danger" data-act="delete">Удалить</button>') + '<button class="btn secondary" data-act="cancel">Отмена</button></div>';
   }
