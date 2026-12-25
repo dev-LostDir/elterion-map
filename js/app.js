@@ -354,6 +354,7 @@
     layer.on('click', function (e) {
       L.DomEvent.stop(e);
       if (App.onObjectClick && App.onObjectClick(obj, e)) return;
+      if (App.onKnock && App.onKnock(obj)) return;
       select(obj, false);
     });
   }
@@ -434,6 +435,7 @@
     if (o.description) html += String(o.description).split(/\n+/).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
     if (o.details && o.details.length) html += '<h3>Примечательное</h3>' + list(o.details);
     if (o.hooks && o.hooks.length) html += '<h3>Зацепки для приключений</h3>' + list(o.hooks);
+    if (App.storyHtml) html += App.storyHtml(o);
     if (App.notesHtml) html += App.notesHtml(o, masterMode());
     if (App.pinHtml) html += App.pinHtml(o);
     if (isRegion(o)) {
@@ -445,6 +447,7 @@
       }
     }
     panelContent.innerHTML = html;
+    if (App.onPanel) App.onPanel(o);
     stopOut(panel, [panel]);
     var was = !panel.hidden;
     panel.hidden = false;
@@ -578,7 +581,7 @@
     if (selected) { if (isVisible(selected)) refreshPanel(); else closePanel(); }
   }
   function refreshPanel() {
-    if (panel.hidden) return;
+    if (panel.hidden || !selected) return;
     var top = panel.scrollTop;
     openPanel(selected, true);
     panel.scrollTop = top;
@@ -643,7 +646,7 @@
   var App = window.ElterionApp = {
     master: false, setMaster: setMaster, showMaster: showMaster, replaceData: replaceData, openHash: openHash,
     map: map, sheet: sheet, props: props, data: DATA, toLL: toLL, fromLL: fromLL, esc: esc,
-    render: render, select: select, openPanel: openPanel, closePanel: closePanel,
+    render: render, select: select, openPanel: openPanel, refreshPanel: refreshPanel, closePanel: closePanel,
     findById: findById, isRegion: isRegion, isVisible: isVisible, toast: toast,
     labelBand: labelBand, hasLabel: hasLabel,
     setInteractive: function (v) { interactive = v; render(); },

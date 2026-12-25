@@ -200,6 +200,9 @@
     }
   }
 
+  // Другим загадкам: горит ли сейчас затмение целиком
+  window.ElterionDisc = { burning: function () { return S.head >= 0 && T > S.head && (S.ph === 'full' || S.ph === 'out' && T - S.out < 3); } };
+
   // ---------- Время: кадры идут, только пока диск светится ----------
   function step(dt) {
     T += dt;
@@ -207,7 +210,7 @@
     var hd = ptr && !he && (idle || S.ph === 'lit' && !S.n) && segment(ptr) >= 0 ? 1 : 0;
     S.he += (he - S.he) * Math.min(1, dt * 7);
     S.hd += (hd - S.hd) * Math.min(1, dt * 7);
-    if (S.ph === 'full' && T > S.ring + RINGS + HOLD || S.ph === 'lit' && T - S.act > WAIT) { S.ph = 'out'; S.out = T; spot.classList.remove('lit'); }
+    if (S.ph === 'full' && T > S.ring + RINGS + (App.longEclipse ? 25 : HOLD) || S.ph === 'lit' && T - S.act > WAIT) { S.ph = 'out'; S.out = T; spot.classList.remove('lit'); }
     if (S.ph === 'out' && T - S.out >= FADE) reset();
     draw();
     return S.ecl >= 0 || he || hd || S.he > 0.01 || S.hd > 0.01;

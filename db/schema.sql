@@ -226,9 +226,12 @@ create table if not exists public.story_tasks (
   heat text not null,
   word text not null,
   hints jsonb not null default '[]'::jsonb,
+  data jsonb not null default '{}'::jsonb, -- второй этап: номер строки, место на карте, заголовок листа и записи на нём
   primary key (player_id, stage)
 );
--- state: 1 — взял компас, 2 — предмет проснулся, 3 — слово открыто. hints — сколько подсказок открыл мастер.
+alter table public.story_tasks add column if not exists data jsonb not null default '{}'::jsonb;
+-- Первый этап: 1 — взял компас, 2 — предмет проснулся, 3 — слово открыто. Второй: 1 — ворота открыты, 2 — обрывки найдены, 3 — лист собран.
+-- hints — сколько подсказок открыл мастер.
 create table if not exists public.story_progress (
   player_id text not null references public.players(id) on delete cascade,
   stage integer not null,
@@ -249,12 +252,26 @@ alter table public.story_tasks enable row level security;
 alter table public.story_progress enable row level security;
 revoke all on public.story, public.story_tasks, public.story_progress from public, anon, authenticated;
 
+-- Второй этап открыт, когда все прошли первый. Кто уже начал его, тот не теряет.
+create or replace function public.story_ready(p_player text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.story_progress g where g.player_id = p_player and g.stage = 2 and g.state > 0)
+    or not exists (select 1 from public.story_tasks t left join public.story_progress g on g.player_id = t.player_id and g.stage = t.stage
+      where t.stage = 1 and coalesce(g.state, 0) < 3);
+$$;
+
 -- Что сейчас доступно игроку. Слово отдаётся, только когда его предмет проснулся. Пока мастер не включил загадку, ответ пустой.
 create or replace function public.story_view(p_code text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('stage', t.stage, 'item', t.item, 'state', coalesce(g.state, 0),
     'hints', coalesce((select jsonb_agg(h.value order by h.n) from jsonb_array_elements(t.hints) with ordinality h(value, n) where h.n <= coalesce(g.hints, 0)), '[]'::jsonb))
     || case when coalesce(g.state, 0) >= 2 then jsonb_build_object('word', t.word, 'heat', t.heat) else '{}'::jsonb end
+    || coalesce((
+      select jsonb_build_object('next', jsonb_build_object('state', coalesce(b.state, 0), 'text', n.word, 'heat', n.heat, 'line', n.data->'line', 'place', n.data->'place',
+        'hints', coalesce((select jsonb_agg(h.value order by h.n) from jsonb_array_elements(n.hints) with ordinality h(value, n) where h.n <= coalesce(b.hints, 0)), '[]'::jsonb))
+        || case when coalesce(b.state, 0) >= 1 then jsonb_build_object('sheet', jsonb_build_object('title', n.data->'title', 'lines', n.data->'lines')) else '{}'::jsonb end)
+      from public.story_tasks n left join public.story_progress b on b.player_id = n.player_id and b.stage = n.stage
+      where n.player_id = p.id and n.stage = 2 and public.story_ready(p.id)), '{}'::jsonb)
   from public.players p
   join public.story s on s.id = 'main' and s.enabled
   join public.story_tasks t on t.player_id = p.id and t.stage = 1
@@ -272,6 +289,7 @@ begin
     join public.story_tasks t on t.player_id = p.id and t.stage = p_stage
    where p.code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
   if not found then raise exception 'story is closed' using errcode = 'P0002'; end if;
+  if p_stage = 2 and not public.story_ready(v_id) then raise exception 'story is closed' using errcode = 'P0002'; end if;
   if p_state is null or p_state not between 1 and 3 then raise exception 'bad state' using errcode = '22023'; end if;
   insert into public.story_progress as g (player_id, stage, state) values (v_id, p_stage, p_state)
   on conflict (player_id, stage) do update set state = excluded.state, updated_at = now() where g.state < excluded.state;
@@ -284,7 +302,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if not public.is_master() then raise exception 'not master' using errcode = '42501'; end if;
   return jsonb_build_object('on', (select enabled from public.story where id = 'main'), 'players', coalesce((
-    select jsonb_agg(jsonb_build_object('id', t.player_id, 'stage', t.stage, 'who', t.who, 'item', t.item, 'heat', t.heat, 'word', t.word,
+    select jsonb_agg(jsonb_build_object('id', t.player_id, 'stage', t.stage, 'who', t.who, 'item', t.item, 'heat', t.heat, 'word', t.word, 'data', t.data,
       'all', t.hints, 'state', coalesce(g.state, 0), 'hints', coalesce(g.hints, 0), 'at', g.updated_at) order by t.stage, p.sort, p.id)
     from public.story_tasks t join public.players p on p.id = t.player_id
     left join public.story_progress g on g.player_id = t.player_id and g.stage = t.stage), '[]'::jsonb));
@@ -303,7 +321,7 @@ begin
   on conflict (player_id, stage) do update set state = excluded.state, hints = excluded.hints, updated_at = now();
 end $$;
 
-revoke all on function public.story_view(text), public.story_step(text, integer, integer), public.story_admin(),
+revoke all on function public.story_ready(text), public.story_view(text), public.story_step(text, integer, integer), public.story_admin(),
   public.story_switch(boolean), public.story_move(text, integer, integer, integer) from public, anon, authenticated;
 grant execute on function public.story_view(text), public.story_step(text, integer, integer) to anon, authenticated;
 grant execute on function public.story_admin(), public.story_switch(boolean), public.story_move(text, integer, integer, integer) to authenticated;
