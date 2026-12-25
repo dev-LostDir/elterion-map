@@ -78,7 +78,7 @@ window.ElterionSong = function (App, hall, hooks) {
   function ash(e, k) { // пепел осыпается и лежит, пока горн не остынет
     const r = rng(4); g.fillStyle = '#8d8781'; for (let i = 0; i < 260; i++) { const x = 520 + r() * 580, v = 60 + r() * 120, y0 = 330 + r() * 260, a = .25 + .5 * r(), z = (1.5 + r() * 4) * k, on = i % 3 === 0, floor = on ? 592 + r() * 14 : 850, y = y0 + e * v - 50; if (!on && y > floor) { continue; } g.globalAlpha = a * ez(e / .5); const p = P((on ? 690 + (x - 520) * .43 : x) + (y < floor ? Math.sin(e * 2 + i) * 14 : 0), Math.min(y, floor)); g.fillRect(p[0], p[1], z, z * .7); } g.globalAlpha = 1;
   }
-  function word(e, k, w) { // слово остывает, пока никто не шумит
+  function word(e, k, w) { // слово над горном
     const full = S.ph === 'hush', p = P(800, 300), t = full ? cl((T - S.quiet) / HOLD) : 1, a = full ? ez(e / .9) * mix(1, .16, t) : .16 * (1 - ez(e / .8)), hot = 1 - t, col = `rgb(255,${mix(40, 170, hot) | 0},${mix(10, 60, hot) | 0})`; if (a <= 0 || !task.word) return;
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.font = `400 ${Math.min(118 * k, w * .13)}px "Ruslan Display"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = g.shadowColor = col; [34, 10].forEach(b => { g.shadowBlur = b * k * (.3 + hot); g.fillText(task.word, w / 2, p[1]); }); g.restore();
   }
@@ -167,7 +167,7 @@ window.ElterionSong = function (App, hall, hooks) {
     if (!t) { S = task = null; bits = []; text.hidden = true; clearTimeout(timer); light(); return; }
     load();
     if (t.trial && S && S.trial === t) return;
-    const keep = S && S.ahead && t.state === 1; // тишина выдержана, а база ещё не ответила
+    const keep = S && S.ahead && t.state === 1; // шаг сделан, а база ещё не ответила
     task = Object.assign({}, t, keep || t.state && !t.word ? { word: task && task.word || t.word } : null);
     if (!S || !keep && t.state !== LEVEL[S.ph] && !S.asked && !S.next) {
       S = { ph: t.state === 2 ? 'wake' : t.state === 1 ? 'hush' : t.wait > 0 ? 'ash' : 'play', at: t.state === 2 ? T - 99 : T, seq: [], swing: -1, done: true, flash: 0, shake: 0, quiet: T + 1, until: Date.now() + (t.wait || 0) * 1000, crown: -1, trial: t.trial ? t : null };
