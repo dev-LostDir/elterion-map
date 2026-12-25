@@ -38,6 +38,7 @@
       <label class="medal" data-master hidden><input type="checkbox" id="opt-master"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.700"/></svg><span class="name">Режим мастера</span></label>
       <button id="code-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="4.500"/><path d="M11 12l8 8M16 17l3-3"/></svg><span class="name">Ввести код</span></button>
       <button hidden id="pin-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v12l-4 4H5zM12 8v7M8.500 11.500h7"/></svg><span class="name">Оставить заметку</span></button>
+      <button hidden id="story-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5v-2h13c-.5 3-3 4.500-6 4.500v3l3 4.500H7l3-4.500v-2.500C6 12 4 11 3 9z"/></svg><span class="name">Песнь Горна</span></button>
       <button data-master hidden id="path-btn" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c7 0 1-8 7-8s1-6 4-7" stroke-dasharray="3.500 3"/><circle cx="4.500" cy="20" r="1.500"/><path d="M15 3h5l-1.500 2.500L20 8h-5z"/></svg><span class="name">Путь</span></button>
       <button data-master hidden id="editor-toggle" class="medal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.200-4.500L16 4.700l3.300 3.300L8.500 18.800zM13.700 7l3.300 3.300"/></svg><span class="name">Редактор</span></button>
     </div>
@@ -62,6 +63,11 @@
   <div id="pin-bar" class="ui-box" role="status" hidden><span>Нажми на карту там, где приколоть заметку</span><button class="btn secondary">Отмена</button></div>
   <dialog id="pin-dialog"></dialog>
 
+  <!-- Загадки на столе: пульт мастера, подсказка игроку, просмотр глазами игрока -->
+  <dialog id="story-dialog"></dialog>
+  <div id="story-note" role="status" hidden><p></p><button class="btn">Понятно</button></div>
+  <div id="story-bar" class="ui-box" role="status" hidden><span></span><button class="btn secondary">Закончить</button></div>
+
   <div id="coords" hidden></div>
 
   <script src="lib/leaflet/leaflet.js"></script>
@@ -74,8 +80,10 @@
   <script src="js/disc.js"></script>
   <script src="js/coins.js"></script>
   <script src="js/spyglass.js"></script>
+  <script src="js/forge.js"></script>
   <script src="js/db.js"></script>
   <script src="js/path.js"></script>
+  <script src="js/story.js"></script>
   <script src="js/notes.js"></script>
   <script src="js/pins.js"></script>
   <script src="js/editor.js"></script>

@@ -333,7 +333,7 @@ button.medal { color: #e3cc93; }
 .badge.hidden-badge { background: #3a2c22; color: #f4e3c0; }
 
 /* ---------- Личный код ---------- */
-:is(#code-dialog, #pin-dialog) {
+:is(#code-dialog, #pin-dialog, #story-dialog) {
   width: min(400px, calc(100vw - 32px));
   padding: 20px 22px;
   background: var(--parchment);
@@ -343,9 +343,9 @@ button.medal { color: #e3cc93; }
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
   font-family: var(--serif);
 }
-:is(#code-dialog, #pin-dialog)::backdrop { background: rgba(15, 12, 9, 0.55); }
-:is(#code-dialog, #pin-dialog) h2 { margin: 0 0 8px; font-size: 24px; }
-:is(#code-dialog, #pin-dialog) p { margin: 0 0 12px; line-height: 1.45; font-size: 15px; }
+:is(#code-dialog, #pin-dialog, #story-dialog)::backdrop { background: rgba(15, 12, 9, 0.55); }
+:is(#code-dialog, #pin-dialog, #story-dialog) h2 { margin: 0 0 8px; font-size: 24px; }
+:is(#code-dialog, #pin-dialog, #story-dialog) p { margin: 0 0 12px; line-height: 1.45; font-size: 15px; }
 :is(#code-dialog, #pin-dialog) input {
   width: 100%;
   padding: 9px 10px;
@@ -355,8 +355,8 @@ button.medal { color: #e3cc93; }
   background: #fffaf0;
   color: var(--ink);
 }
-:is(#code-dialog, #pin-dialog) .error { min-height: 1.45em; margin: 6px 0; color: #8c2a1c; }
-:is(#code-dialog, #pin-dialog) .row { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(#code-dialog, #pin-dialog, #story-dialog) .error { min-height: 1.45em; margin: 6px 0; color: #8c2a1c; }
+:is(#code-dialog, #pin-dialog, #story-dialog) .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Редактор ---------- */
 #editor {
@@ -644,6 +644,41 @@ html.intro-out #path-panel { transition: opacity 0.8s; }
 .coin-light { position: absolute; inset: 0; z-index: 700; width: 100%; height: 100%; pointer-events: none; }
 .coin-light[hidden] { display: none; }
 
+/* ---------- Предметы на столе и загадки ---------- */
+.forge { position: absolute; inset: 0; z-index: 500; width: 100%; height: 100%; pointer-events: none; }
+.forge[hidden] { display: none; }
+.forge-still, #map .forge-still * { pointer-events: none; }
+.forge-live .forge-still { visibility: hidden; }
+.leaflet-container.grab, .leaflet-container.grab .leaflet-interactive { cursor: grab; }
+.leaflet-container.tap, .leaflet-container.tap .leaflet-interactive { cursor: pointer; }
+.forge-scope { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: rgba(4, 3, 2, 0.93); touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+.forge-scope > * { grid-area: 1 / 1; }
+.forge-scope .rim { position: absolute; left: 50%; top: 50%; width: min(172vmin, 1720px); max-width: none; margin: calc(min(172vmin, 1720px) / -2) 0 0 calc(min(172vmin, 1720px) / -2); pointer-events: none; }
+.forge-scope .glass { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(87vmin, 870px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: linear-gradient(#0c0b0a, #231a12 55%, #3a2513); }
+.forge-scope .far { position: absolute; inset: -12%; }
+.forge-scope .far i { position: absolute; inset: 0; background: url(../assets/spy/fog1.webp) repeat-x 0 / 200% 100%; opacity: 0.35; filter: sepia(1) hue-rotate(-12deg) brightness(0.7); animation: forge-fog 60s linear infinite; }
+.forge-scope .far i + i { background-image: url(../assets/spy/fog2.webp); opacity: 0.3; animation-direction: reverse; }
+@keyframes forge-fog { to { background-position-x: 200%; } }
+.forge-scope b { position: absolute; inset: 0; display: grid; place-items: center; font: 400 min(11.6vmin, 116px)/1 "Ruslan Display"; color: #ffd446; text-shadow: 0 0 14px #ffb020, 0 0 50px #c96a00; transition: text-shadow 0.8s, color 0.8s; }
+.forge-scope.sharp b { color: #fff3c4; text-shadow: 0 0 10px #ffd446, 0 0 34px #ffb020, 0 0 90px #ff8a00; }
+.forge-scope .soot { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 45%, rgba(0, 0, 0, 0.85) 71%); }
+.forge-scope p, .forge-scope button { position: relative; z-index: 1; }
+.forge-scope p { align-self: end; margin: 0 16px 22px; padding: 6px 14px; border-radius: 7px; background: rgba(0, 0, 0, 0.6); color: #d9c79c; }
+.forge-scope.sharp p { visibility: hidden; }
+.forge-scope button { place-self: start end; width: 46px; height: 46px; margin: 14px; padding: 0; border: 2px solid #d9b45c; border-radius: 50%; background: #2a231c; color: #ffe6a3; font-size: 18px; cursor: pointer; }
+#story-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+#story-dialog .switch { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; font-size: 17px; cursor: pointer; }
+#story-dialog .switch input { width: 20px; height: 20px; accent-color: #8a5a1c; }
+#story-dialog ul { list-style: none; margin: 0; padding: 0; }
+#story-dialog ul > li { padding: 12px 0; border-top: 1px solid #cdb788; line-height: 1.45; }
+#story-dialog .st { color: #6b5637; }
+#story-dialog .st.ok { color: #2f6b2f; font-weight: 700; }
+#story-dialog ol, #code-dialog ol { margin: 6px 0; padding-left: 22px; font-size: 15px; line-height: 1.4; }
+#story-dialog li .row { margin-top: 8px; }
+#story-note { position: absolute; left: 50%; bottom: 24px; z-index: 1100; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 12px 16px; background: var(--parchment); color: var(--ink); border: 1px solid #a5884f; border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
+#story-note p { margin: 0; font-size: 17px; line-height: 1.4; }
+#story-note[hidden], #story-bar[hidden] { display: none; }
+
 /* ---------- Диск затмения на столе ---------- */
 #map .disc-glow, #map .disc-spot { pointer-events: none; }
 .disc-spot .disc-eclipse { fill: transparent; pointer-events: all; cursor: pointer; }
@@ -653,8 +688,8 @@ html.intro-out #path-panel { transition: opacity 0.8s; }
 .drawing .disc-spot * { pointer-events: none !important; }
 
 /* ---------- Заметки игроков ---------- */
-#pin-bar { position: fixed; left: 50%; width: max-content; bottom: 22px; z-index: 1200; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 9px 14px; transform: translateX(-50%); }
-#pin-bar[hidden] { display: none; }
+:is(#pin-bar, #story-bar) { position: fixed; left: 50%; width: max-content; bottom: 22px; z-index: 1200; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 9px 14px; transform: translateX(-50%); }
+:is(#pin-bar, #story-bar)[hidden] { display: none; }
 #pin-dialog textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #a58d68; border-radius: 5px; background: #fffaf0; color: #2b2118; font: 16px/1.4 var(--serif); resize: vertical; }
 #pin-dialog input[type=text] { font: 17px var(--serif); }
 #pin-dialog .hint { margin: 8px 0 0; font-size: 14px; }

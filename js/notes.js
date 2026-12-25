@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var App = window.ElterionApp, DB = window.ElterionDB, Path = window.ElterionPath;
+  var App = window.ElterionApp, DB = window.ElterionDB, Path = window.ElterionPath, Story = window.ElterionStory;
   if (!App || !DB) return;
   var esc = App.esc;
   var CODE_KEY = 'elterion-map-player-code', CACHE_KEY = 'elterion-map-cache';
@@ -28,9 +28,10 @@
     me = found;
     write(CODE_KEY, code);
     refresh();
+    if (Story) load().catch(function () {}); // своя часть загадки
     return true;
   }
-  function forget() { me = null; write(CODE_KEY, null); refresh(); }
+  function forget() { me = null; write(CODE_KEY, null); refresh(); if (Story) Story.load(null, null, null, 0); }
 
   // ---------- Загрузка ----------
   function unpack(rows) {
@@ -62,10 +63,11 @@
     return loading;
   }
   async function loadOnce() {
-    var code = read(CODE_KEY);
+    var code = read(CODE_KEY), rev = Story && Story.begin();
     try {
       var v = await DB.version();
-      var got = await Promise.all([DB.objects(), DB.signedIn() ? DB.masterData() : null, code ? DB.openCode(code) : null]);
+      var got = await Promise.all([DB.objects(), DB.signedIn() ? DB.masterData() : null, code ? DB.openCode(code) : null,
+        Story && code ? DB.story(code) : null, Story && DB.signedIn() ? DB.storyAdmin() : null]);
       if (busy()) return; // идёт правка: обновимся, когда её закончат
       master = DB.signedIn() ? got[1] : null;
       if (code === read(CODE_KEY)) {
@@ -75,11 +77,12 @@
       if (!master) write(CACHE_KEY, JSON.stringify(got[0]));
       App.master = !!master;
       show(got[0]);
+      if (Story && code === read(CODE_KEY)) Story.load(me ? code : null, me ? got[3] : null, got[4], rev);
       version = v;
       refresh();
       App.openHash();
     } catch (e) {
-      if (e.signedOut) { master = null; refresh(); App.toast('Вход мастера закончился, войди заново'); again = true; return; }
+      if (e.signedOut) { master = null; refresh(); if (Story) Story.load(null, null, null, 0); App.toast('Вход мастера закончился, войди заново'); again = true; return; }
       throw e;
     }
   }
@@ -136,7 +139,7 @@
     } else if (master || me) {
       dlg.innerHTML = '<h2>' + esc(title()) + '</h2><p>' + (master
         ? 'В меню есть «Режим мастера», «Путь» и «Редактор». Всё, что сохранишь, сразу появится у игроков. На чужом устройстве не забудь нажать «Выйти».'
-        : 'Нажми на город, регион или опасную зону на карте. Если твой персонаж знает о нём что-то особенное, это будет написано под общим описанием. Код вводить снова не нужно, браузер его запомнил.') + '</p>' +
+        : 'Нажми на город, регион или опасную зону на карте. Если твой персонаж знает о нём что-то особенное, это будет написано под общим описанием. Код вводить снова не нужно, браузер его запомнил.') + '</p>' + (Story && !master ? Story.hintsHtml() : '') +
         ROW + '<button type="button" class="btn" data-do="close">Понятно</button><button type="button" class="btn secondary" data-do="' + (master ? 'logout' : 'forget') + '">Выйти</button></div>' +
         (master ? '' : '<p class="alt"><button type="button" class="link" data-do="master">Я мастер</button></p>');
     } else {
@@ -159,6 +162,7 @@
       if (Path) Path.drop();
       var out = DB.logout();
       master = null; refresh();
+      if (Story) Story.load(null, null, null, 0);
       await out;
       load().catch(function () {});
     }

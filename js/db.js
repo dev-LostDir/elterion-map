@@ -63,6 +63,8 @@
   function rpc(name, body) { return api('/rest/v1/rpc/' + name, { method: 'POST', body: body || {} }); }
   function rows(path) { return api('/rest/v1/' + path); }
 
+  function maybe(promise) { return promise.catch(function (e) { if (e.status === 404) return null; throw e; }); }
+
   // ---------- Живая связь ----------
   // После сохранения карта мастера подаёт сигнал, и открытые карты сразу проверяют базу.
   // В сигнале нет данных: что кому видно, по-прежнему решает база. Канал открытый, поэтому верить в нём нечему.
@@ -150,6 +152,12 @@
       return told(call('/rest/v1/rpc/save_pin', { method: 'POST', body: { p_code: code, p_id: p.id || null, p_x: p.x, p_y: p.y, p_name: p.name, p_body: p.body } }));
     },
     dropPin: function (code, id) { return told(call('/rest/v1/rpc/delete_pin', { method: 'POST', body: { p_code: code, p_id: id } })); },
+    // Загадки на столе. Пока в базе нет этих функций, загадок просто нет.
+    story: function (code) { return maybe(call('/rest/v1/rpc/story_view', { method: 'POST', body: { p_code: code } })); },
+    storyStep: function (code, stage, state) { return told(call('/rest/v1/rpc/story_step', { method: 'POST', body: { p_code: code, p_stage: stage, p_state: state } })); },
+    storyAdmin: function () { return maybe(rpc('story_admin')); },
+    storySwitch: function (on) { return told(rpc('story_switch', { p_on: on })); },
+    storyMove: function (id, stage, state, hints) { return told(rpc('story_move', { p_player: id, p_stage: stage, p_state: state, p_hints: hints })); },
     addPlayer: function (p) { return api('/rest/v1/players', { method: 'POST', body: p }); },
     setCode: async function (id, hash) {
       var r = await api('/rest/v1/players?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { code_hash: hash }, headers: { Prefer: 'return=representation' } });

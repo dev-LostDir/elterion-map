@@ -53,13 +53,12 @@
   map.createPane('sheet').style.zIndex = 395;
   // Бумага с рваным краем лежит отдельно от стола, чтобы карту можно было раскатать (intro.js)
   var sheet = {
-    table: L.imageOverlay('assets/table/table.jpg?3', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map),
+    table: L.imageOverlay('assets/table/table.jpg?4', box(-1752, -1664, 5848, 4736), { pane: 'table' }).addTo(map),
     paper: L.imageOverlay('assets/table/sheet.webp', box(-260, -260, 4356, 3332), { pane: 'sheet' }).addTo(map),
     map: L.imageOverlay(DATA.image.url, bounds, { pane: 'sheet' }).addTo(map)
   }, props = {};
   [['sign', 3440, 2400, 4000, 2960],
    ['stack1', -1302, -918, -228, 107],
-   ['open1', -1203, 132, -117, 1030],
    ['card1', 4317, -827, 5247, 166],
    ['book1', 4890, 1772, 5761, 2811],
    ['packet1', 4265, 2443, 5313, 3348],
@@ -77,7 +76,7 @@
   });
   map.fitBounds(box(-130, -300, W + 130, H + 300));
   map.setMinZoom(Math.floor(map.getZoom() * 4) / 4 - 0.25);
-  map.setMaxBounds(box(-1500, -1400, 5600, 4480));
+  map.setMaxBounds(box(-1500, -1400, 6900, 4480)); // справа видна темнота за краем стола
 
   map.createPane('regions').style.zIndex = 410;
   map.createPane('places').style.zIndex = 420;

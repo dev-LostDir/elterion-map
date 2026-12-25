@@ -210,3 +210,100 @@ end $$;
 
 revoke all on function public.save_pin(text, text, integer, integer, text, text), public.delete_pin(text, text) from public, anon, authenticated;
 grant execute on function public.save_pin(text, text, integer, integer, text, text), public.delete_pin(text, text) to anon, authenticated;
+
+-- ---------- Загадки на столе ----------
+-- Что лежит у кого, какие слова откроются и какие есть подсказки, записано только здесь. Игрок получает своё и только своё.
+create table if not exists public.story (
+  id text primary key check (id = 'main'),
+  enabled boolean not null default false
+);
+insert into public.story (id) values ('main') on conflict do nothing;
+create table if not exists public.story_tasks (
+  player_id text not null references public.players(id) on delete cascade,
+  stage integer not null,
+  who text not null,
+  item text not null,
+  heat text not null,
+  word text not null,
+  hints jsonb not null default '[]'::jsonb,
+  primary key (player_id, stage)
+);
+-- state: 1 — взял компас, 2 — предмет проснулся, 3 — слово открыто. hints — сколько подсказок открыл мастер.
+create table if not exists public.story_progress (
+  player_id text not null references public.players(id) on delete cascade,
+  stage integer not null,
+  state integer not null default 0 check (state between 0 and 3),
+  hints integer not null default 0 check (hints >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (player_id, stage)
+);
+drop trigger if exists log_change on public.story;
+create trigger log_change after insert or update or delete on public.story for each row execute function public.log_change();
+drop trigger if exists log_change on public.story_tasks;
+create trigger log_change after insert or update or delete on public.story_tasks for each row execute function public.log_change();
+drop trigger if exists log_change on public.story_progress;
+create trigger log_change after insert or update or delete on public.story_progress for each row execute function public.log_change();
+
+alter table public.story enable row level security;
+alter table public.story_tasks enable row level security;
+alter table public.story_progress enable row level security;
+revoke all on public.story, public.story_tasks, public.story_progress from public, anon, authenticated;
+
+-- Что сейчас доступно игроку. Слово отдаётся, только когда его предмет проснулся. Пока мастер не включил загадку, ответ пустой.
+create or replace function public.story_view(p_code text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('stage', t.stage, 'item', t.item, 'state', coalesce(g.state, 0),
+    'hints', coalesce((select jsonb_agg(h.value order by h.n) from jsonb_array_elements(t.hints) with ordinality h(value, n) where h.n <= coalesce(g.hints, 0)), '[]'::jsonb))
+    || case when coalesce(g.state, 0) >= 2 then jsonb_build_object('word', t.word, 'heat', t.heat) else '{}'::jsonb end
+  from public.players p
+  join public.story s on s.id = 'main' and s.enabled
+  join public.story_tasks t on t.player_id = p.id and t.stage = 1
+  left join public.story_progress g on g.player_id = p.id and g.stage = t.stage
+  where p.code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
+$$;
+
+-- Игрок продвинулся. Назад этот вызов не возвращает никогда.
+create or replace function public.story_step(p_code text, p_stage integer, p_state integer) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id text;
+begin
+  select p.id into v_id from public.players p
+    join public.story s on s.id = 'main' and s.enabled
+    join public.story_tasks t on t.player_id = p.id and t.stage = p_stage
+   where p.code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
+  if not found then raise exception 'story is closed' using errcode = 'P0002'; end if;
+  if p_state is null or p_state not between 1 and 3 then raise exception 'bad state' using errcode = '22023'; end if;
+  insert into public.story_progress as g (player_id, stage, state) values (v_id, p_stage, p_state)
+  on conflict (player_id, stage) do update set state = excluded.state, updated_at = now() where g.state < excluded.state;
+  return public.story_view(p_code);
+end $$;
+
+-- Мастер видит всё и может включить загадку, открыть подсказку, пройти шаг за игрока или вернуть его назад.
+create or replace function public.story_admin() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_master() then raise exception 'not master' using errcode = '42501'; end if;
+  return jsonb_build_object('on', (select enabled from public.story where id = 'main'), 'players', coalesce((
+    select jsonb_agg(jsonb_build_object('id', t.player_id, 'stage', t.stage, 'who', t.who, 'item', t.item, 'heat', t.heat, 'word', t.word,
+      'all', t.hints, 'state', coalesce(g.state, 0), 'hints', coalesce(g.hints, 0), 'at', g.updated_at) order by t.stage, p.sort, p.id)
+    from public.story_tasks t join public.players p on p.id = t.player_id
+    left join public.story_progress g on g.player_id = t.player_id and g.stage = t.stage), '[]'::jsonb));
+end $$;
+create or replace function public.story_switch(p_on boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_master() then raise exception 'not master' using errcode = '42501'; end if;
+  update public.story set enabled = p_on where id = 'main' and enabled <> p_on;
+end $$;
+create or replace function public.story_move(p_player text, p_stage integer, p_state integer, p_hints integer) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_master() then raise exception 'not master' using errcode = '42501'; end if;
+  insert into public.story_progress (player_id, stage, state, hints) values (p_player, p_stage, p_state, p_hints)
+  on conflict (player_id, stage) do update set state = excluded.state, hints = excluded.hints, updated_at = now();
+end $$;
+
+revoke all on function public.story_view(text), public.story_step(text, integer, integer), public.story_admin(),
+  public.story_switch(boolean), public.story_move(text, integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.story_view(text), public.story_step(text, integer, integer) to anon, authenticated;
+grant execute on function public.story_admin(), public.story_switch(boolean), public.story_move(text, integer, integer, integer) to authenticated;
