@@ -58,10 +58,58 @@ void owl(vec2 p,vec2 q,vec2 dd,inout vec3 col,inout vec3 L){
   L+=(star(e1,150.+16.*sin(T*2.3))+star(e2,150.+16.*sin(T*2.3+.6))+.8*star(e3,125.+14.*sin(T*1.9+2.)))*1.25*vec3(.95,1,1.1);
 }
 #endif
+#if K==5
+vec3 heat(float x){x=clamp(x,0.,1.);return mix(mix(vec3(.42,.05,.01),vec3(1.,.30,.03),smoothstep(0.,.45,x)),mix(vec3(1.,.58,.10),vec3(1.,.93,.58),smoothstep(.75,1.,x)),smoothstep(.35,.85,x));}
+float hd(vec2 p){return (texture(B,p/S).r-.5)*255.;} // расстояние до кисти, внутри меньше нуля
+vec2 haze(vec2 p){float n=ns(vec2(p.x*.016,p.y*.030+T*1.5)),m=ns(vec2(p.x*.034+9.,p.y*.055+T*2.5));return vec2((n-.5)*7.+(m-.5)*3.6,(m-.5)*3.);}
+float flame(vec2 p){ // языки пламени вокруг кисти
+  float o=0.;for(int k=0;k<7;k++){float h=float(k)*15.,w=h*.30;vec2 q=p+vec2((ns(vec2(p.x*.020,p.y*.017+T*1.9))-.5)*w*2.6+(ns(vec2(p.x*.05+4.,p.y*.04+T*3.1))-.5)*w,h);
+    float d=hd(q),n=ns(vec2(p.x*.045,p.y*.022+T*2.7))*.65+ns(vec2(p.x*.10,p.y*.05+T*4.4))*.35;o=max(o,(1.-smoothstep(-2.,17.-h*.08,d))*smoothstep(h*.0072,h*.0072+.30,n+.12));}
+  o*=.62+.55*smoothstep(.25,.75,ns(vec2(p.x*.032+2.,p.y*.017+T*2.3))*.6+ns(vec2(p.x*.08,p.y*.035+T*3.7))*.4);return o*smoothstep(650.,560.,p.y)*smoothstep(229.,262.,p.y);}
+vec2 stream(vec2 p,vec2 e,float id,float len){ // потёк по камню
+  float y=p.y-e.y,x=e.x+7.*sin(y*.035+id*2.)+4.*sin(y*.085+id);float L0=len*(.86+.14*sin(T*.6+id*2.)),w=mix(5.6,2.6,clamp(y/L0,0.,1.))*(.72+.5*ns(vec2(id*5.,y*.06-T*2.2)));
+  float d=abs(p.x-x),s=smoothstep(-6.,0.,y)*smoothstep(L0+5.,L0-5.,y);float b=(1.-smoothstep(w-1.2,w+1.2,d))*s;
+  float xe=e.x+7.*sin(L0*.035+id*2.)+4.*sin(L0*.085+id);vec2 k=p-vec2(xe,e.y+L0);b=max(b,1.-smoothstep(5.,7.4,length(k*vec2(1,.8))));
+  float f=fract(T/2.3+id*.41)*2.3;vec2 q=p-vec2(xe,e.y+L0+330.*f*f);float li=smoothstep(.75,.45,f);b=max(b,(1.-smoothstep(3.6,5.6,length(q*vec2(1,q.y<0.?.42:.9))))*li);
+  return vec2(b,exp(-d*d/190.)*s*.8+exp(-dot(q,q)/300.)*li);}
+void dragorn(vec2 p,vec2 q,inout vec3 col,inout vec3 L){
+  vec2 u=q/S;vec4 m=texture(C,u);vec3 fl=texture(A,u).rgb,bb=texture(B,u).rgb;float man=bb.g;
+  // общий свет
+  {float lg=1.-smoothstep(300.,1250.,p.y);col*=mix(vec3(1),mix(vec3(.90,.72,.61),vec3(.76,.56,.48),lg),ON);}
+  // татуировки
+  float ph=fl.b,pu;{float w=fract(ph*.9-T*.42);pu=.34+1.05*exp(-pow((w-.5)/.13,2.))+.12*sin(T*2.);}
+  float ig=smoothstep(ph*.55,ph*.55+.42,ON),gr=ns(q*.05+vec2(0,T*.9))*.6+ns(q*.13-vec2(0,T*1.5))*.4;
+  float g1=textureLod(C,u,3.).r,g2=textureLod(C,u,4.6).r,g3=textureLod(C,u,6.).r;
+  col=mix(col,mix(vec3(.50,.10,.02),vec3(1.,.46,.05),clamp(.12+.72*pu+.55*(gr-.5),0.,1.)),m.r*ig*.96);L+=ig*pu*(m.r*vec3(.20,.05,.0)+(g1*.22+g2*.36+g3*.42)*vec3(1.,.32,.05));
+  // жилы: лава течёт вдоль линии
+  vec2 v=(fl.rg*2.-1.);vec2 vv=v*(46.);float r=.42,f1=fract(T*r),f2=fract(T*r+.5),k=abs(f1*2.-1.);
+  #define LV(z) (ns((z)*.055)*.6+ns((z)*.13+3.)*.4)
+  float la=mix(LV(q-vv*(f1-.5)),LV(q-vv*(f2-.5)+37.),k),ve=max(m.g,smoothstep(.10,.55,textureLod(C,u,2.).g)*.75*ON),vg=textureLod(C,u,3.4).g*.45+textureLod(C,u,5.).g*.9;vec3 lv;float gl;
+  {float cr=smoothstep(.36,.60,la);lv=heat(.10+.95*cr);gl=.65+.25*sin(T*1.3);}
+  col=mix(col,lv,ve*ON);L+=ON*vg*gl*(1.-man*.55)*vec3(1.,.34,.05);
+  // глаза Колосса
+  float ey=m.b,eg=textureLod(C,u,3.6).b*.55+textureLod(C,u,5.2).b*1.3,ef=.85+.15*sin(T*2.1);float el=ns(q*.06+vec2(0,-T*.8))*.6+ns(q*.15+vec2(0,-T*1.3))*.4;
+  col=mix(col,heat(.55+.65*(el-.25)),ey*ON);L+=ON*(ey*.35+eg*ef)*vec3(1.,.42,.08);
+  vec2 d=vec2(0);if(p.y>300.&&p.y<900.&&p.x>740.&&p.x<1010.){
+    d=max(stream(p,vec2(847,336),0.,96.),max(stream(p,vec2(932,357),1.,120.),stream(p,vec2(815,329),2.,54.)));}
+  float dn=(1.-man);col=mix(col,heat(.62+.38*ns(p*.12-vec2(0,T*3.))),d.x*dn*ON);L+=ON*dn*(d.x*.25+d.y*.55)*vec3(1.,.40,.07);
+  // кисть
+  if(p.x<430.&&p.y<700.){float hi=smoothstep(3.,-6.,hd(q)),hg=smoothstep(.45,1.,ON)*smoothstep(68.,84.,p.x);
+    float f=flame(p);vec3 fc=heat(f*.92-.16);float a=smoothstep(.08,.70,f)*mix(1.,.16,hi)*hg;col=mix(col,fc,a*.86);L+=hg*(bb.b*.20+f*.16*(1.-hi*.7))*vec3(1.,.42,.08);
+      float rm=smoothstep(-15.,-2.,hd(q))*hi;L+=hg*rm*.40*(.7+.5*ns(vec2(p.x*.05,p.y*.05+T*3.)))*vec3(1.,.42,.08);
+  }
+  // искры
+  for(float i=0.;i<5.;i++){float c=62.+i*17.,sp=48.+i*21.;vec2 z=vec2(p.x+14.*sin(T*(.7+i*.13)+p.y*.012+i*2.),p.y+T*sp)/c+i*31.7,id=floor(z),f=fract(z)-.5;float h=h2(id+.5);
+    if(h<.30){vec2 o=(vec2(h2(id+3.1),h2(id+9.7))-.5)*.7;float r0=(1.+1.7*h2(id+5.))/c,l=length((f-o)*vec2(1.25,.8)),tw=.5+.5*sin(T*(3.+4.*h)+h*40.);
+      float a=(1.-smoothstep(r0*.6,r0*1.25,l))*tw*ON*smoothstep(228.,300.,p.y)*smoothstep(1310.,1260.,p.y)*smoothstep(72.,95.,p.x)*smoothstep(1104.,1082.,p.x);col=mix(col,vec3(1.,.55,.14),a);L+=a*.5*vec3(1.,.5,.1)+ON*tw*exp(-l*l/(r0*r0*9.))*.07*vec3(1.,.4,.1);}}
+}
+#endif
 vec3 page(vec2 p){
   vec2 uv=p/S;vec3 a=texture(A,uv).rgb,b=texture(B,uv).rgb,c=texture(C,uv).rgb;
   vec2 d=(a.rg*255.-128.)/255.*40.;float ph=a.b*4.,s;vec3 L=vec3(0);vec2 q=p;
-#if K==4
+#if K==5
+  s=0.;{float fr=smoothstep(70.,130.,p.x)*smoothstep(1106.,1046.,p.x)*smoothstep(226.,300.,p.y)*smoothstep(1330.,1240.,p.y);q-=haze(p)*ON*fr*.75*mix(1.,.45,texture(B,uv).g);}
+#elif K==4
   s=wing(T);
 #elif K==3
   float g=.8+.2*sin(T*.9)+.15*sin(T*2.3);s=g*(.3+.5*sin(T*4.6-ph*2.3)+.22*sin(T*7.9-ph*4.1+1.));
@@ -84,6 +132,9 @@ vec3 page(vec2 p){
 #if K==4
   owl(p,q,d,col,L);
 #endif
+#if K==5
+  dragorn(p,q,col,L);
+#endif
 #if K==1
   vec2 v=vec2(p.y<375.?10.:0.,34);float f1=fract(T*.55),f2=fract(T*.55+.5);
   vec3 w=mix(texture(P,(p-v*(f1-.5))/S,-.6).rgb,texture(P,(p-v*(f2-.5))/S,-.6).rgb,abs(f1*2.-1.));
@@ -92,7 +143,7 @@ vec3 page(vec2 p){
   col+=ON*.35*exp(-dot((p-vec2(232,500))/vec2(48,16),(p-vec2(232,500))/vec2(48,16)))*fb(vec2(p.x*.05,p.y*.05+T*.8));
 #endif
   float sil=smoothstep(.25,.75,b.b);
-#if K!=4
+#if K<4
   col*=mix(vec3(1),vec3(.90,.88,.88),ON);
 #endif
 #if K==1
@@ -156,7 +207,7 @@ void main(){vec2 p=Z.xy+vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*Z.zw;if(p.x<0.
   return function (canvas, files, names) {
     var gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
     if (!gl) return null;
-    var K = { p1: 1, p3: 2, p3b: 3, p5: 4 }, set = {}, lost = false, WHOLE = [0, 0, 1176, 1600];
+    var K = { p1: 1, p3: 2, p3b: 3, p5: 4, p7: 5 }, set = {}, lost = false, WHOLE = [0, 0, 1176, 1600];
     canvas.addEventListener('webglcontextlost', function () { lost = true; });
     var quick = gl.getExtension('KHR_parallel_shader_compile'); // собирать программы, не подвешивая страницу
     names.forEach(function (name) {
@@ -206,7 +257,7 @@ void main(){vec2 p=Z.xy+vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)/R*Z.zw;if(p.x<0.
         W = W || canvas.width; H = H || canvas.height; area = area || WHOLE;
         gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        if (page === 'p1' || page === 'p5') return pass(page, s, s.on, -1, W, H, area);
+        if (page === 'p1' || page === 'p5' || page === 'p7') return pass(page, s, s.on, -1, W, H, area);
         if (s.cut >= 0) pass('p3b', s, 1, -1, W, H, area);
         if (s.cut < 1) pass('p3', s, s.on, s.cut, W, H, area);
       }
