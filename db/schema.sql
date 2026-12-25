@@ -226,11 +226,12 @@ create table if not exists public.story_tasks (
   heat text not null,
   word text not null,
   hints jsonb not null default '[]'::jsonb,
-  data jsonb not null default '{}'::jsonb, -- второй этап: номер строки, место на карте, заголовок листа и записи на нём; третий: строки надписи, место и верный город
+  data jsonb not null default '{}'::jsonb, -- второй этап: номер строки, место на карте, заголовок листа и записи на нём; третий: строки надписи, место и верный город; четвёртый: правило, вещи, верный порядок, текст
   primary key (player_id, stage)
 );
 alter table public.story_tasks add column if not exists data jsonb not null default '{}'::jsonb;
 -- Первый этап: 1 — взял компас, 2 — предмет проснулся, 3 — слово открыто. Второй: 1 — ворота открыты, 2 — обрывки найдены, 3 — лист собран. Третий: 1 — зал открыт.
+-- Четвёртый: 1 — удары верны, 2 — горн проснулся.
 -- hints — сколько подсказок открыл мастер.
 create table if not exists public.story_progress (
   player_id text not null references public.players(id) on delete cascade,
@@ -240,6 +241,7 @@ create table if not exists public.story_progress (
   updated_at timestamptz not null default now(),
   primary key (player_id, stage)
 );
+alter table public.story_progress add column if not exists tried_at timestamptz; -- последняя неудачная попытка у наковальни
 drop trigger if exists log_change on public.story;
 create trigger log_change after insert or update or delete on public.story for each row execute function public.log_change();
 drop trigger if exists log_change on public.story_tasks;
@@ -257,7 +259,7 @@ create or replace function public.story_ready(p_player text, p_stage integer) re
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.story_progress g where g.player_id = p_player and g.stage = p_stage and g.state > 0)
     or not exists (select 1 from public.story_tasks t left join public.story_progress g on g.player_id = t.player_id and g.stage = t.stage
-      where t.stage = p_stage - 1 and coalesce(g.state, 0) < 3);
+      where t.stage = p_stage - 1 and coalesce(g.state, 0) < case t.stage when 3 then 1 else 3 end);
 $$;
 
 -- Что сейчас доступно игроку. Слово отдаётся, только когда его предмет проснулся. Пока мастер не включил загадку, ответ пустой.
@@ -277,6 +279,15 @@ language sql stable security definer set search_path = '' as $$
         'hints', coalesce((select jsonb_agg(h.value order by h.n) from jsonb_array_elements(n.hints) with ordinality h(value, n) where h.n <= coalesce(b.hints, 0)), '[]'::jsonb)))
       from public.story_tasks n left join public.story_progress b on b.player_id = n.player_id and b.stage = n.stage
       where n.player_id = p.id and n.stage = 3 and public.story_ready(p.id, 3)), '{}'::jsonb)
+    || coalesce((
+      select jsonb_build_object('fourth', jsonb_build_object('state', coalesce(b.state, 0), 'rule', n.data->'rule', 'cast', n.data->'cast',
+        'wait', case when coalesce(b.state, 0) = 0 and b.tried_at is not null then greatest(0, ceil(600 - extract(epoch from now() - b.tried_at)))::integer else 0 end,
+        'hints', coalesce((select jsonb_agg(h.value order by h.n) from jsonb_array_elements(n.hints) with ordinality h(value, n) where h.n <= coalesce(b.hints, 0)), '[]'::jsonb))
+        || case when coalesce(b.state, 0) >= 1 then jsonb_build_object('word', n.word) else '{}'::jsonb end
+        || case when not exists (select 1 from public.story_tasks o left join public.story_progress c on c.player_id = o.player_id and c.stage = o.stage where o.stage = 4 and coalesce(c.state, 0) < 2)
+          then jsonb_build_object('crown', jsonb_build_object('place', n.data->'place', 'lines', n.data->'lines')) else '{}'::jsonb end)
+      from public.story_tasks n left join public.story_progress b on b.player_id = n.player_id and b.stage = n.stage
+      where n.player_id = p.id and n.stage = 4 and public.story_ready(p.id, 4)), '{}'::jsonb)
   from public.players p
   join public.story s on s.id = 'main' and s.enabled
   join public.story_tasks t on t.player_id = p.id and t.stage = 1
@@ -296,9 +307,34 @@ begin
   if not found then raise exception 'story is closed' using errcode = 'P0002'; end if;
   if p_stage > 1 and not public.story_ready(v_id, p_stage) then raise exception 'story is closed' using errcode = 'P0002'; end if;
   if p_state is null or p_state not between 1 and 3 then raise exception 'bad state' using errcode = '22023'; end if;
+  -- У наковальни порядок ударов проверяет story_sing, без него дальше не пройти
+  if p_stage = 4 and (p_state <> 2 or not exists (select 1 from public.story_progress g where g.player_id = v_id and g.stage = 4 and g.state >= 1)) then
+    raise exception 'bad state' using errcode = '22023';
+  end if;
   insert into public.story_progress as g (player_id, stage, state) values (v_id, p_stage, p_state)
   on conflict (player_id, stage) do update set state = excluded.state, updated_at = now() where g.state < excluded.state;
   return public.story_view(p_code);
+end $$;
+
+-- Восемь ударов по наковальне, p_seq — через запятую. После ошибки десять минут ждать.
+create or replace function public.story_sing(p_code text, p_seq text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_id text; v_order text; g public.story_progress; v_ok boolean := false;
+begin
+  select p.id, t.data->>'order' into v_id, v_order from public.players p
+    join public.story s on s.id = 'main' and s.enabled
+    join public.story_tasks t on t.player_id = p.id and t.stage = 4
+   where p.code_hash = encode(sha256(convert_to(p_code, 'UTF8')), 'hex');
+  if not found or not public.story_ready(v_id, 4) then raise exception 'story is closed' using errcode = 'P0002'; end if;
+  insert into public.story_progress (player_id, stage) values (v_id, 4) on conflict do nothing;
+  select * into g from public.story_progress where player_id = v_id and stage = 4 for update;
+  if g.state >= 1 then v_ok := true;
+  elsif g.tried_at is null or g.tried_at <= now() - interval '10 minutes' then
+    v_ok := coalesce(p_seq = v_order, false);
+    update public.story_progress set state = case when v_ok then 1 else 0 end, tried_at = case when v_ok then null else now() end, updated_at = now()
+      where player_id = v_id and stage = 4 returning * into g;
+  end if;
+  return jsonb_build_object('ok', v_ok, 'wait', case when v_ok then 0 else greatest(0, ceil(600 - extract(epoch from now() - g.tried_at)))::integer end, 'view', public.story_view(p_code));
 end $$;
 
 -- Мастер видит всё и может включить загадку, открыть подсказку, пройти шаг за игрока или вернуть его назад.
@@ -308,7 +344,8 @@ begin
   if not public.is_master() then raise exception 'not master' using errcode = '42501'; end if;
   return jsonb_build_object('on', (select enabled from public.story where id = 'main'), 'players', coalesce((
     select jsonb_agg(jsonb_build_object('id', t.player_id, 'stage', t.stage, 'who', t.who, 'item', t.item, 'heat', t.heat, 'word', t.word, 'data', t.data,
-      'all', t.hints, 'state', coalesce(g.state, 0), 'hints', coalesce(g.hints, 0), 'at', g.updated_at) order by t.stage, p.sort, p.id)
+      'all', t.hints, 'state', coalesce(g.state, 0), 'hints', coalesce(g.hints, 0), 'at', g.updated_at,
+      'wait', coalesce(g.state = 0 and g.tried_at > now() - interval '10 minutes', false)) order by t.stage, p.sort, p.id)
     from public.story_tasks t join public.players p on p.id = t.player_id
     left join public.story_progress g on g.player_id = t.player_id and g.stage = t.stage), '[]'::jsonb));
 end $$;
@@ -323,11 +360,12 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_master() then raise exception 'not master' using errcode = '42501'; end if;
   insert into public.story_progress (player_id, stage, state, hints) values (p_player, p_stage, p_state, p_hints)
-  on conflict (player_id, stage) do update set state = excluded.state, hints = excluded.hints, updated_at = now();
+  on conflict (player_id, stage) do update set state = excluded.state, hints = excluded.hints, updated_at = now(),
+    tried_at = case when excluded.hints > story_progress.hints then story_progress.tried_at end;
 end $$;
 
 drop function if exists public.story_ready(text); -- прежний вид, только для второго этапа
-revoke all on function public.story_ready(text, integer), public.story_view(text), public.story_step(text, integer, integer), public.story_admin(),
+revoke all on function public.story_ready(text, integer), public.story_view(text), public.story_step(text, integer, integer), public.story_sing(text, text), public.story_admin(),
   public.story_switch(boolean), public.story_move(text, integer, integer, integer) from public, anon, authenticated;
-grant execute on function public.story_view(text), public.story_step(text, integer, integer) to anon, authenticated;
+grant execute on function public.story_view(text), public.story_step(text, integer, integer), public.story_sing(text, text) to anon, authenticated;
 grant execute on function public.story_admin(), public.story_switch(boolean), public.story_move(text, integer, integer, integer) to authenticated;

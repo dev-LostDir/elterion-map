@@ -155,6 +155,7 @@
     // Загадки на столе. Пока в базе нет этих функций, загадок просто нет.
     story: function (code) { return maybe(call('/rest/v1/rpc/story_view', { method: 'POST', body: { p_code: code } })); },
     storyStep: function (code, stage, state) { return told(call('/rest/v1/rpc/story_step', { method: 'POST', body: { p_code: code, p_stage: stage, p_state: state } })); },
+    storySing: function (code, seq) { return told(call('/rest/v1/rpc/story_sing', { method: 'POST', body: { p_code: code, p_seq: seq } })); },
     storyAdmin: function () { return maybe(rpc('story_admin')); },
     storySwitch: function (on) { return told(rpc('story_switch', { p_on: on })); },
     storyMove: function (id, stage, state, hints) { return told(rpc('story_move', { p_player: id, p_stage: stage, p_state: state, p_hints: hints })); },

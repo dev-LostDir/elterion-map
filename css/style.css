@@ -665,7 +665,14 @@ html.intro-out #path-panel { transition: opacity 0.8s; }
 .hall { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #000; }
 .hall canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hall button { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); width: 46px; height: 46px; padding: 0; border: 2px solid #d9b45c; border-radius: 50%; background: #2a231c; color: #ffe6a3; font-size: 22px; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .hall-glow { animation: none; } }
+.crown-text { position: absolute; left: 0; right: 0; top: 50%; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.45em; padding: 0 20px max(18px, env(safe-area-inset-bottom)); overflow: auto; text-align: center; font: 700 clamp(16px, 2.5vmin, 25px)/1.3 Philosopher, Georgia, serif; }
+.crown-text[hidden] { display: none; }
+.crown-text p { margin: 0; color: #ffd08a; text-shadow: 0 0 6px #ff7a1c, 0 0 20px #ff5a0a, 0 0 44px #c23a00; opacity: 0; animation: crown-line 1.8s ease-out forwards; }
+@keyframes crown-line { 0% { opacity: 0; color: #fff; filter: brightness(2.2); } 45% { opacity: 1; color: #fff3d8; } 100% { opacity: 1; } }
+.crown-words { margin: 14px 0; padding: 18px 14px; border-radius: 4px; background: radial-gradient(circle at 50% 40%, #3a1407, #120705 75%); text-align: center; }
+.crown-words p { margin: 0 0 0.55em; color: #ffcf8c; text-shadow: 0 0 6px #ff6a14, 0 0 18px #c23a00; line-height: 1.35; }
+.crown-words p:last-child { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .hall-glow { animation: none; } .crown-text p { animation-duration: 0.01s; } }
 .leaflet-container.grab, .leaflet-container.grab .leaflet-interactive { cursor: grab; }
 .leaflet-container.tap, .leaflet-container.tap .leaflet-interactive { cursor: pointer; }
 .forge-scope { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: rgba(4, 3, 2, 0.93); touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize; }

@@ -73,10 +73,10 @@ window.ElterionHall = function (App, hooks) {
   // ---------- Зал ----------
   const dlg = document.createElement('dialog'); dlg.className = 'hall'; dlg.setAttribute('aria-label', 'Зал с горном');
   dlg.innerHTML = '<canvas></canvas><button type="button" aria-label="Выйти из зала">✕</button>'; document.body.appendChild(dlg);
-  const hc = dlg.querySelector('canvas'), hg = hc.getContext('2d'); let motes = [], came = 0, leaf = null;
+  const hc = dlg.querySelector('canvas'), hg = hc.getContext('2d'); let motes = [], came = 0, leaf = null, near = 0; // near: насколько подошли к наковальне
   function scene(c, w, h, zoom) { // холодный свет от ворот и дыхание углей
     if (!pics.fire || !pics.fire.naturalWidth || !pics.cold.naturalWidth) { c.fillStyle = '#07090e'; c.fillRect(0, 0, w, h); return; }
-    const k = Math.max(w / 1600, h / 1000) * zoom, W = 1600 * k, H = 1000 * k, x = (w - W) / 2, y = (h - H) * .56, b = .24 + .13 * (.5 + .5 * Math.sin(T * 1.15)) + .025 * Math.sin(T * 7.1) * Math.sin(T * 3.7), fx = x + W * .5, fy = y + H * .6;
+    const k = Math.max(w / 1600, h / 1000) * zoom, W = 1600 * k, H = 1000 * k, x = (w - W) / 2, y = (h - H) * .56, b = api.guest && api.guest.awake() ? .95 + .04 * Math.sin(T * 6) : .24 + .13 * (.5 + .5 * Math.sin(T * 1.15)) + .025 * Math.sin(T * 7.1) * Math.sin(T * 3.7), fx = x + W * .5, fy = y + H * .6;
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(pics.cold, x, y, W, H); c.globalCompositeOperation = 'lighter'; c.globalAlpha = b; c.drawImage(pics.fire, x, y, W, H);
     c.globalAlpha = b * .45; c.drawImage(dot, fx - 330 * k, fy - 290 * k, 660 * k, 500 * k);
     if (!App.calm.matches && motes.length < 34 && Math.random() < .12) motes.push({ x: rnd(-80, 80), v: rnd(16, 42), t: T, l: rnd(3, 7), s: rnd(0, TAU), r: rnd(2, 5) });
@@ -90,10 +90,15 @@ window.ElterionHall = function (App, hooks) {
     x.lineWidth = 22; x.strokeStyle = x.fillStyle = 'rgba(12,9,7,.7)'; x.beginPath(); x.arc(500, 500, 130, 0, TAU); x.stroke(); x.fillRect(430, 430, 140, 52); x.fillRect(487, 482, 26, 98);
     const q = x.createLinearGradient(440, 0, 500, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = q; x.fillRect(440, 0, 60, 1000); return c;
   }
-  function hallDraw() {
+  function hallDraw(dt) {
     const q = Math.min(2, devicePixelRatio || 1), W0 = Math.round(dlg.clientWidth * q), H0 = Math.round(dlg.clientHeight * q), e = App.calm.matches ? 99 : T - came, op = ez((e - .7) / 2.6);
     if (hc.width !== W0 || hc.height !== H0) { hc.width = W0; hc.height = H0; }
-    const w = W0, h = H0; scene(hg, w, h, 1 + .14 * ez((e - .8) / 7)); hg.fillStyle = `rgba(0,0,0,${.75 * (1 - ez((e - 1) / 3))})`; hg.fillRect(0, 0, w, h);
+    const w = W0, h = H0, guest = api.guest;
+    if (guest && guest.crown()) { guest.draw(hg, w, h, q, dt); return; }
+    near = guest && guest.on() ? cl(near + (e > 4.4 ? dt / 1.6 : 0)) : 0;
+    if (near > .5) { guest.draw(hg, w, h, q, dt); if (near < 1) { hg.globalAlpha = 1; hg.fillStyle = `rgba(0,0,0,${1 - ez(near * 2 - 1)})`; hg.fillRect(0, 0, w, h); } return; }
+    hg.setTransform(1, 0, 0, 1, 0, 0); scene(hg, w, h, (1 + .14 * ez((e - .8) / 7)) * (1 + .8 * near * near * 4)); if (near > 0) { hg.fillStyle = `rgba(0,0,0,${ez(near * 2)})`; hg.fillRect(0, 0, w, h); return; }
+    hg.fillStyle = `rgba(0,0,0,${.75 * (1 - ez((e - 1) / 3))})`; hg.fillRect(0, 0, w, h);
     if (op >= 1) return;
     leaf = leaf || makeLeaf();
     const d = (w / 2 + 20 * q) * op, k = Math.max(w / 2 / 500, h / 1000), W = 500 * k, H = 1000 * k, y = (h - H) / 2 + (op > 0 ? Math.sin(T * 60) * 1.5 * q : 0);
@@ -102,10 +107,14 @@ window.ElterionHall = function (App, hooks) {
   }
   function enter(first) {
     if (!S || !S.open || dlg.open) return;
-    motes = []; came = first ? T : T - 99; App.closePanel(); dlg.showModal(); wake();
+    motes = []; came = first ? T : T - 99; near = first ? 0 : 1; if (api.guest) api.guest.enter(); App.closePanel(); dlg.showModal(); wake();
   }
   dlg.querySelector('button').onclick = () => dlg.close();
-  dlg.addEventListener('close', () => { const o = task && App.findById(task.place); if (o && S && S.open) App.select(o, false); });
+  const aim = f => e => { const r = hc.getBoundingClientRect(), k = hc.width / r.width; return f((e.clientX - r.left) * k, (e.clientY - r.top) * k); };
+  hc.addEventListener('pointerdown', aim((x, y) => { if (api.guest && near > .5) api.guest.press(x, y); }));
+  hc.addEventListener('pointermove', aim((x, y) => { hc.style.cursor = api.guest && near > .5 && api.guest.over(x, y) ? 'pointer' : ''; }));
+  dlg.addEventListener('keydown', () => { if (api.guest) api.guest.noise(); });
+  dlg.addEventListener('close', () => { const o = task && App.findById(api.guest && api.guest.leave() || task.place); if (o && S && S.open) App.select(o, false); });
 
   // ---------- Карточка перевала ----------
   const mine = o => S && task && o.id === task.place;
@@ -151,7 +160,7 @@ window.ElterionHall = function (App, hooks) {
     const dt = cl((now - prev) / 1000, 0, .2); prev = now; T += dt;
     const fire = S && S.lit >= 0, pic = !dlg.open && document.querySelector('#panel:not([hidden]) .hall-pic canvas');
     if (fire) draw(dt);
-    if (dlg.open) hallDraw();
+    if (dlg.open) hallDraw(dt);
     else if (pic && now - shown > 40) { shown = now; scene(pic.getContext('2d'), 660, 520, 1.12); }
     running = !!(S && (S.lit >= 0 || dlg.open || pic && !App.calm.matches));
     if (running) requestAnimationFrame(frame);
@@ -174,5 +183,7 @@ window.ElterionHall = function (App, hooks) {
     light();
     if (old !== (task && task.text) || was !== (S && S.open)) App.refreshPanel();
   }
-  return { set, get S() { return S; }, get T() { return T; } };
+  // guest — то, что происходит у наковальни (song.js); open() показывает зал сразу, без створок
+  const api = { set, dlg, dot, guest: null, open: () => { if (!dlg.open) { came = T - 99; App.closePanel(); dlg.showModal(); } wake(); }, enter, get S() { return S; }, get T() { return T; } };
+  return api;
 };
