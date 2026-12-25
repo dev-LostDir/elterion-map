@@ -76,7 +76,7 @@
   });
   map.fitBounds(box(-130, -300, W + 130, H + 300));
   map.setMinZoom(Math.floor(map.getZoom() * 4) / 4 - 0.25);
-  map.setMaxBounds(box(-1500, -1400, 6900, 4480)); // справа видна темнота за краем стола
+  map.setMaxBounds(box(-2804, -1408, 6900, 4480)); // запас одинаковый со всех сторон, иначе на широком экране карта съезжает вбок
 
   map.createPane('regions').style.zIndex = 410;
   map.createPane('places').style.zIndex = 420;
