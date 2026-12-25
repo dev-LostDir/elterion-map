@@ -94,7 +94,7 @@ window.ElterionForge = function (App, hooks) {
   }
   const my = () => task, thing = () => S.it[task.item];
   const away = () => { const i = thing(), c = S.comp; return Math.atan2(c.y - i.y, c.x - i.x); }; // прочь от предмета
-  function finish(x, y, size) { if (S.done >= 0) return; S.done = T; S.wordAt = [x, y, size]; hooks.done(); }
+  function finish(x, y, size) { if (S.done >= 0) return; S.done = T; S.wordAt = [x, y, size]; App.sound('word'); hooks.done(); }
   // Где встаёт слово, если предмет уже отработал раньше
   const SPOTS = { hammer: [-550, 648, 440], brand: [-640, 2400, 460], lens: [2050, 90, 350], ring: [SEAL[0], SEAL[1] + 500, 350], lantern: [5917, 722, 460] };
   function awaken(t) { task.word = t.word; task.heat = t.heat; S.ask = false; S.rest = 0; S.awake = true; S.wake = T; S.comp.spin = S.comp.up ? 30 : 0; }
@@ -103,7 +103,7 @@ window.ElterionForge = function (App, hooks) {
     if (task.item === 'brand') { S.melt = S.wet = 1; S.follow = true; }
     if (task.item === 'ring') S.flash = before ? -9 : T;
     if (task.item === 'ring') S.sealed = true;
-    S.done = before ? T - 99 : T; S.wordAt = SPOTS[task.item].slice();
+    if (!before) App.sound('word'); S.done = before ? T - 99 : T; S.wordAt = SPOTS[task.item].slice();
   }
 
   // ---------- Указатель ----------
@@ -273,7 +273,7 @@ window.ElterionForge = function (App, hooks) {
     if (S.strike >= 0) { // замах и удар
       const e = T - S.strike, o = S.it.hammer, a = S.it.anvil, arm = THINGS.hammer.w * .35, tx = a.x + 120 + arm * Math.sin(.62), ty = a.y + arm * Math.cos(.62), k = ez(e / .3);
       o.x = mix(S.from[0], tx, k); o.y = mix(S.from[1], ty, k); const back = ez(e / .42), hit = cl((e - .46) / .09); o.rot = mix(mix(S.from[2], .35, back), -.62, hit * hit); o.lift = mix(back * 1.6, 0, hit); 
-      if (e > .55 && S.flash < S.strike) { S.flash = T; spark(a.x + 120, a.y, 120, 'fire', 1150, 240); }
+      if (e > .55 && S.flash < S.strike) { S.flash = T; App.sound('anvil-gerda'); spark(a.x + 120, a.y, 120, 'fire', 1150, 240); }
       if (e > 1) finish(a.x + 100, a.y + 8, 440);
       if (e > .6) { const r = ez((e - .6) / .7); o.x = tx + 760 * r; o.y = ty + 60 * r; o.rot = mix(-.62, .5, r); }
       if (e > 1.4) S.strike = -1;

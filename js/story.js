@@ -106,6 +106,7 @@
     if (dlg.open) draw();
   }
   function show() {
+    if (trial || mine && !admin) App.sound.song();
     forge.set(trial ? (trial.stage === 1 ? trial : null) : admin ? null : mine);
     gate.set(trial ? (trial.stage === 2 ? trial : null) : admin ? null : part(2));
     hall.set(trial ? (trial.stage === 3 ? trial : trial.stage === 4 ? trial.hall : null) : admin ? null : part(3));

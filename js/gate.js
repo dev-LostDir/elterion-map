@@ -122,7 +122,7 @@ window.ElterionGate = function (App, hooks) {
     bits = SHAPE.map((s, i) => ({ i, cv: cs[i], x: DOOR[0], y: DOOR[1], k: .05, rot: 0, w: s.w, h: s.h, st: 'gone', g: i, hide: HIDE[ORDER[i]] }));
   }
   function burst() {
-    build(); if (App.calm.matches) { settle(); return; }
+    App.sound('paper'); build(); if (App.calm.matches) { settle(); return; }
     const turn = rnd(0, TAU), way = bits.map((_, i) => i).sort(() => Math.random() - .5);
     // Ветер уносит обрывки в случайные стороны за край стола: полёт не выдаёт тайники
     bits.forEach((b, i) => {
@@ -233,9 +233,9 @@ window.ElterionGate = function (App, hooks) {
   // ---------- Стук и порыв ветра ----------
   function knock() {
     if (App.selected) App.closePanel();
-    S.k++; S.hit.push(T); dust(34, S.k); wake();
+    S.k++; S.hit.push(T); App.sound('knock'); dust(34, S.k); wake();
     if (S.k < 3) return;
-    const me = S; S.ph = 'wind'; S.open = T; App.longEclipse = false;
+    const me = S; S.ph = 'wind'; S.open = T; App.longEclipse = false; App.sound('doors', { wait: .45 });
     Promise.all([hooks.open(), document.fonts.load('60px "Ruslan Display"', 'Горн'), new Promise(ok => setTimeout(ok, 1300))]).then(r => {
       if (S !== me) return; Object.assign(task, r[0]); S.gust = T; burst(); wake();
     }).catch(() => { if (S === me) shut(); }); // нет связи: ворота закрылись, можно постучать снова

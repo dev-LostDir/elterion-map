@@ -651,6 +651,7 @@
     labelBand: labelBand, hasLabel: hasLabel,
     setInteractive: function (v) { interactive = v; render(); },
     setEditMode: function (v) { editMode = v; interactive = true; render(); },
+    sound: Object.assign(function () { return { stop: function () {} }; }, { song: function () {} }), // настоящий звук подключает sound.js
     play: play, SPRING: SPRING, calm: calm, pointInPoly: pointInPoly, setHovered: setHovered, showLayer: showLayer, settings: settings,
     draftId: null, // этот объект сейчас открыт в редакторе, слой его не рисует
     onObjectClick: null,

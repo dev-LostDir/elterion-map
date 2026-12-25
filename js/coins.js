@@ -136,7 +136,7 @@ void main(){vec2 w=O+vec2(gl_FragCoord.x,HH-gl_FragCoord.y)*K;vec3 c=coins(w)+be
 
   // ---------- Что происходит ----------
   const lit = [0, 0, 0, 0, 0], want = [0, 0, 0, 0, 0], from = [0, 0, 0, 0, 0], gone = [9, 9, 9, 9, 9], BURN = 0.7, FADE = 2.6; // после ошибки горит BURN секунд, потом гаснет за FADE
-  let step = 0, left = 0, fin = -1, t = 0;
+  let step = 0, left = 0, fin = -1, t = 0, roar = null;
   const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ez = x => (x = cl(x), x * x * (3 - 2 * x)), seg = (a, b) => cl((fin - a) / (b - a));
   function reset() { step = 0; for (let i = 0; i < 5; i++) if (want[i]) { want[i] = 0; from[i] = lit[i]; gone[i] = 0; } }
   const game = {
@@ -147,11 +147,11 @@ void main(){vec2 w=O+vec2(gl_FragCoord.x,HH-gl_FragCoord.y)*K;vec3 c=coins(w)+be
       if (!want[i]) want[i] = 1; // неверная вспыхивает и гаснет вместе с остальными
       reset(); from[i] = 1; return false;
     },
-    stop() { fin = -1; reset(); lit.fill(0); gone.fill(9); },
+    stop() { if (roar) roar.stop(.3); fin = -1; reset(); lit.fill(0); gone.fill(9); },
     busy() { return fin >= 0 || step > 0 || lit.some(v => v > 0.002) || gone.some(v => v < BURN + FADE); },
     tick(dt) {
       t += dt;
-      if (fin >= 0) { fin += dt; if (fin > 4.4) for (let i = 0; i < 5; i++) if (want[i]) { want[i] = 0; from[i] = lit[i]; gone[i] = BURN; } if (fin > 16 + STAY) { fin = -1; reset(); } }
+      if (fin >= 0) { const f = fin; fin += dt; if (f < .9 && fin >= .9) roar = App.sound('gather'); if (f < 11.1 && fin >= 11.1) roar = App.sound('ray'); if (fin > 4.4) for (let i = 0; i < 5; i++) if (want[i]) { want[i] = 0; from[i] = lit[i]; gone[i] = BURN; } if (fin > 16 + STAY) { fin = -1; reset(); } }
       else if (step) { left -= dt; if (left <= 0) reset(); }
       for (let i = 0; i < 5; i++) {
         gone[i] += dt;
@@ -238,7 +238,7 @@ void main(){vec2 w=O+vec2(gl_FragCoord.x,HH-gl_FragCoord.y)*K;vec3 c=coins(w)+be
     const i = COINS.findIndex(c => Math.hypot(x - c[0], y - c[1]) <= Math.max(c[2], 15 * k)); // на телефоне монеты мелкие
     if (i < 0) return;
     build();
-    game.press(i);
+    if (game.press(i)) App.sound('coin' + (i + 1));
     wake();
     if (game.fin === 0) { // финал виден целиком
       map.flyTo(App.toLL(2048, 1536), map.getMinZoom() + 0.25, { duration: 1.6, animate: !App.calm.matches });

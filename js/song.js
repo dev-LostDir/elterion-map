@@ -7,6 +7,8 @@ window.ElterionSong = function (App, hall, hooks) {
   const rng = n => () => (n = Math.imul(n ^ n >>> 15, n | 1), n ^= n + Math.imul(n ^ n >>> 7, n | 61), ((n ^ n >>> 14) >>> 0) / 4294967296);
   const HEAT = { dark: '#ff4a5e', cherry: '#ff5a2a', orange: '#ffa52a', yellow: '#ffe75a', white: '#fff6e2' }, LEVEL = { play: 0, ash: 0, hush: 1, wake: 2 };
   const pics = {}, dot = hall.dot;
+  let hum = null; // что сейчас звучит
+  const play = (n, o) => { if (hum) hum.stop(n === 'crown' ? 2.5 : .4); hum = App.sound(n, o); };
   let task = null, S = null, T = 0, V = {}, bits = [], hits = [], g = null, glow = null, loading = null, timer = null;
 
   function load() {
@@ -108,7 +110,7 @@ window.ElterionSong = function (App, hall, hooks) {
   // ---------- Удары ----------
   function strike(id) { if (S.ph !== 'play' || S.asked || S.seq.length >= 8 || S.swing >= 0 && !S.done) return; S.press = id; S.pressAt = T; S.blow = id; S.swing = T; S.done = false; }
   function land() {
-    S.seq.push(S.blow); S.flash = S.shake = 1; burst(70, color(S.blow), 950); burst(30, '#fff3cf', 620);
+    S.seq.push(S.blow); S.flash = S.shake = 1; App.sound('anvil-' + S.blow); burst(70, color(S.blow), 950); burst(30, '#fff3cf', 620);
     if (S.seq.length < 8) return;
     const me = S, t0 = T; S.asked = true;
     hooks.sing(S.seq.join()).then(r => {
@@ -117,8 +119,8 @@ window.ElterionSong = function (App, hall, hooks) {
       S.next = { at: Math.max(T, t0 + .8), ph: r.ok ? 'hush' : 'ash' }; S.until = Date.now() + (r.wait || 0) * 1000;
     }, () => { if (S === me) { S.asked = false; S.seq = []; } });
   }
-  function go(ph) { S.ph = ph; S.at = T; S.quiet = T + 1; S.next = null; S.asked = false; if (ph !== 'hush') S.seq = ph === 'wake' ? S.seq : []; }
-  function noise() { if (S && S.ph === 'hush' && T - S.at > 1) { S.quiet = T; S.flash = .5; } }
+  function go(ph) { if (ph === 'ash' || ph === 'hush') play(ph); if (ph === 'wake') play(ph, { wait: .42 }); S.ph = ph; S.at = T; S.quiet = T + 1; S.next = null; S.asked = false; if (ph !== 'hush') S.seq = ph === 'wake' ? S.seq : []; }
+  function noise() { if (S && S.ph === 'hush' && T - S.at > 1) { S.quiet = T; S.flash = .5; play('hush'); } }
   function tick() {
     if (S.next && T >= S.next.at) go(S.next.ph);
     if (S.ph === 'ash' && Date.now() > S.until && T - S.at > 4) go('play');
@@ -133,7 +135,7 @@ window.ElterionSong = function (App, hall, hooks) {
   function seen() { if (S.saw) return true; if (task.trial) return false; try { return localStorage.getItem(SEEN) === '1'; } catch (e) { return false; } }
   function words() { return task.crown.lines.map(t => '<p>' + App.esc(t) + '</p>').join(''); }
   function show() {
-    S.crown = T; S.saw = true; if (!task.trial) try { localStorage.setItem(SEEN, '1'); } catch (e) {}
+    play('crown'); S.crown = T; S.saw = true; if (!task.trial) try { localStorage.setItem(SEEN, '1'); } catch (e) {}
     text.innerHTML = words(); text.hidden = false; Array.from(text.children).forEach((p, i) => { p.style.animationDelay = 4 + i * 1.2 + 's'; });
   }
   function crown(e, w, h, q) {
@@ -178,10 +180,10 @@ window.ElterionSong = function (App, hall, hooks) {
   }
   hall.guest = {
     on: () => !!S && has('cold') && has('fire'), awake: () => !!S && S.ph === 'wake', crown: () => !!S && S.crown >= 0, draw,
-    enter: () => { if (S && S.ph === 'hush') { S.at = T; S.quiet = T + 1; } if (S && S.ph === 'play' && !S.asked) S.seq = []; },
+    enter: () => { if (S && S.ph === 'hush') { S.at = T; S.quiet = T + 1; play('hush'); } if (S && S.ph === 'play' && !S.asked) S.seq = []; },
     press: (x, y) => { if (!S || S.crown >= 0) return; if (S.ph === 'hush') { noise(); return; } const t = at(x, y); if (t) strike(t.id); },
     over: (x, y) => !!at(x, y), noise,
-    leave: () => { const p = S && S.crown >= 0 ? task.crown.place : null; if (p) { S.crown = -1; text.hidden = true; light(); } return p; }
+    leave: () => { if (hum) { hum.stop(1.2); hum = null; } const p = S && S.crown >= 0 ? task.crown.place : null; if (p) { S.crown = -1; text.hidden = true; light(); } return p; }
   };
   const at = (x, y) => hits.find(o => Math.abs(o.x - x) < o.r && Math.abs(o.y - y) < o.r * 1.3);
   return { set, get S() { return S; }, get task() { return task; } };

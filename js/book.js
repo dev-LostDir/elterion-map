@@ -253,6 +253,7 @@
   // Дотянуть лист до конца (ahead) или вернуть назад. dragged — лист ведут рукой.
   async function settle(ahead, dragged) {
     var s = ahead ? turn.s + 1 : turn.s, sd = one && ahead ? 0 : 1, x0 = shift, x1 = home(s, sd);
+    App.sound('page' + (1 + Math.floor(Math.random() * 3)), { g: dragged ? 0.7 : 1 });
     var p0 = turn.at, e = [ahead ? -w : w, turn.top ? 0 : h], t0 = turn.t;
     await run(850 * (0.35 + 0.65 * Math.abs((ahead ? 1 : 0) - t0)), function (t) {
       var q = ease(t);
@@ -305,6 +306,7 @@
     await pics0;
     var draw = cover(s);
     draw(0); place(-w / 2);
+    App.sound('open');
     book.style.visibility = '';
     var x1 = home(s, mark[1]);
     var fade = run(260, function (t) { flyer.style.opacity = 1 - t; });
@@ -331,6 +333,7 @@
     buttons();
     var draw = cover(at), x0 = shift;
     draw(1);
+    App.sound('close', { wait: 0.66 });
     await run(850, function (t) { var q = ease(t); draw(1 - q); place(x0 + (-w / 2 - x0) * q); });
     await run(140, function (t) { flyer.style.opacity = t; });
     book.style.visibility = 'hidden';

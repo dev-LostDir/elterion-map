@@ -107,7 +107,7 @@ window.ElterionHall = function (App, hooks) {
   }
   function enter(first) {
     if (!S || !S.open || dlg.open) return;
-    motes = []; came = first ? T : T - 99; near = first ? 0 : 1; if (api.guest) api.guest.enter(); App.closePanel(); dlg.showModal(); wake();
+    if (first) App.sound('doors', { wait: .7 }); motes = []; came = first ? T : T - 99; near = first ? 0 : 1; if (api.guest) api.guest.enter(); App.closePanel(); dlg.showModal(); wake();
   }
   dlg.querySelector('button').onclick = () => dlg.close();
   const aim = f => e => { const r = hc.getBoundingClientRect(), k = hc.width / r.width; return f((e.clientX - r.left) * k, (e.clientY - r.top) * k); };
